@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>YourLife Game - Complete Edition</title>
+    <title>YourLife Game</title>
     <style>
         body {
-            font-family: 'Courier New', Courier, monospace;
-            background-color: #121212;
-            color: #e0e0e0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f4f6f9;
+            color: #333;
             margin: 0;
             padding: 20px;
             display: flex;
@@ -16,114 +16,134 @@
         }
         #game-container {
             width: 100%;
-            max-width: 700px;
-            background: #1e1e1e;
-            padding: 25px;
+            max-width: 650px;
+            background: #ffffff;
+            padding: 30px;
             border-radius: 12px;
-            box-shadow: 0 8px 24px rgba(0,0,0,0.6);
-            border: 1px solid #333;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+            border: 1px solid #e1e4e8;
         }
         h1 {
             text-align: center;
-            color: #ffb74d;
+            color: #2c3e50;
             font-size: 1.8em;
             margin-top: 0;
+            margin-bottom: 20px;
         }
         .stats-box {
-            background: #2a2a2a;
-            padding: 12px 15px;
-            border-radius: 8px;
-            margin-bottom: 20px;
-            border-left: 4px solid #ffb74d;
-            font-size: 0.9em;
-            line-height: 1.6;
-        }
-        #output {
-            background: #121212;
+            background: #f8f9fa;
             padding: 15px;
             border-radius: 8px;
-            min-height: 220px;
-            max-height: 350px;
+            margin-bottom: 20px;
+            border-left: 4px solid #3498db;
+            font-size: 0.95em;
+            line-height: 1.6;
+            border-top: 1px solid #e9ecef;
+            border-right: 1px solid #e9ecef;
+            border-bottom: 1px solid #e9ecef;
+        }
+        #output {
+            background: #ffffff;
+            padding: 15px;
+            border-radius: 8px;
+            min-height: 180px;
+            max-height: 300px;
             overflow-y: auto;
             margin-bottom: 20px;
-            border: 1px solid #333;
+            border: 1px solid #e1e4e8;
             white-space: pre-wrap;
-            line-height: 1.4;
+            line-height: 1.5;
             font-size: 0.95em;
+            color: #2c3e50;
         }
         .input-group {
             display: flex;
             flex-direction: column;
-            gap: 10px;
+            gap: 12px;
         }
         select, input[type="text"] {
             padding: 12px;
             border-radius: 6px;
-            border: 1px solid #444;
-            background: #2a2a2a;
-            color: #fff;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #1e293b;
             font-size: 1em;
             font-family: inherit;
         }
+        select:focus, input[type="text"]:focus {
+            outline: none;
+            border-color: #3498db;
+            box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.15);
+        }
         button {
             padding: 12px;
-            background: #ffb74d;
-            color: #121212;
+            background: #3498db;
+            color: #ffffff;
             border: none;
             border-radius: 6px;
-            font-weight: bold;
+            font-weight: 600;
             font-size: 1em;
             cursor: pointer;
-            transition: background 0.2s;
+            transition: background 0.2s, transform 0.1s;
         }
         button:hover {
-            background: #ffa726;
+            background: #2980b9;
+        }
+        button:active {
+            transform: scale(0.99);
         }
         .save-slots-bar {
             display: flex;
             gap: 10px;
-            margin-bottom: 15px;
+            margin-bottom: 20px;
         }
         .save-slots-bar button {
             flex: 1;
-            background: #333;
-            color: #ffb74d;
-            border: 1px solid #ffb74d;
+            background: #f1f5f9;
+            color: #475569;
+            border: 1px solid #cbd5e1;
             font-size: 0.85em;
             padding: 8px;
+            font-weight: 500;
         }
         .save-slots-bar button:hover {
-            background: #ffb74d;
-            color: #121212;
+            background: #e2e8f0;
+            color: #1e293b;
         }
+        /* Modal */
         #modal {
             display: none;
             position: fixed;
             top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(0,0,0,0.8);
+            background: rgba(15, 23, 42, 0.6);
             justify-content: center;
             align-items: center;
             z-index: 10;
+            backdrop-filter: blur(2px);
         }
         .modal-content {
-            background: #1e1e1e;
+            background: #ffffff;
             padding: 25px;
-            border-radius: 10px;
+            border-radius: 12px;
             width: 90%;
             max-width: 450px;
-            border: 1px solid #444;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            border: 1px solid #e2e8f0;
         }
         .slot-card {
-            background: #2a2a2a;
-            padding: 12px;
-            border-radius: 6px;
-            margin-bottom: 10px;
+            background: #f8fafc;
+            padding: 12px 15px;
+            border-radius: 8px;
+            margin-bottom: 12px;
             display: flex;
             justify-content: space-between;
             align-items: center;
+            border: 1px solid #e2e8f0;
         }
         .slot-info {
             font-size: 0.85em;
+            color: #475569;
+            line-height: 1.4;
         }
         .slot-actions button {
             padding: 6px 10px;
@@ -159,9 +179,9 @@
 <!-- Save Slots Modal -->
 <div id="modal">
     <div class="modal-content">
-        <h3 style="margin-top:0; color:#ffb74d;">Save Slots Manager</h3>
+        <h3 style="margin-top:0; color:#2c3e50;">Save Slots Manager</h3>
         <div id="slots-list"></div>
-        <button style="width:100%; margin-top:15px; background:#444; color:#fff;" onclick="closeSaveModal()">Close</button>
+        <button style="width:100%; margin-top:15px; background:#e2e8f0; color:#1e293b;" onclick="closeSaveModal()">Close</button>
     </div>
 </div>
 
@@ -464,7 +484,7 @@
                     <div class="slot-actions">
                         <button onclick="quickSave(${i}); openSaveModal();">Save</button>
                         <button onclick="quickLoad(${i})">Load</button>
-                        <button onclick="deleteSlot(${i})" style="background:#d9534f; color:#fff;">Del</button>
+                        <button onclick="deleteSlot(${i})" style="background:#ef4444; color:#fff;">Del</button>
                     </div>
                 </div>
             `;
