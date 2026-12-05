@@ -402,6 +402,8 @@
         grade: 9,
         department: "",
         exams_passed: 0,
+        scholarDay: 1,
+        scholarYearActive: false,
         have_business: false,
         business: "",
         businessname: "",
@@ -578,8 +580,11 @@
         state.athletic = 30.0 + state.bonusAthletic;
         state.money = 0.0 + state.bonusMoney;
         state.energy = 100.0;
-        state.gpa = 4.0;
-        state.phase = "scholar_choose_dept";
+        state.gpa = 3.5;
+        state.department = "general";
+        state.scholarDay = 1;
+        state.scholarYearActive = false;
+        state.phase = "scholar_loop";
         addLog("📚 You chose to be a <strong>Scholar</strong>! You will be super smart!", "good");
       } else if (chosenPath === "business") {
         state.age = 2;
@@ -1104,56 +1109,167 @@
       renderAll();
     }
 
-    function chooseDepartment(deptName) {
-      state.department = deptName;
-      state.phase = "scholar_loop";
-      const displayDept = deptName.split(" ").map(w => w[0].toUpperCase() + w.slice(1)).join(" ");
-      addLog(`🎓 You chose to major in <strong>${displayDept}</strong>! Time to hit the books.`, "info");
+    function getScholarStageConfig(age) {
+      if (age >= 5 && age <= 10) {
+        return {
+          stage: "Elementary School",
+          isHighSchool: false,
+          examDays: [30],
+          dailyDecay: 0.01,
+          examReq: 2.0
+        };
+      } else if (age >= 11 && age <= 13) {
+        return {
+          stage: "Middle School",
+          isHighSchool: false,
+          examDays: [30],
+          dailyDecay: 0.02,
+          examReq: 2.5
+        };
+      } else {
+        return {
+          stage: "High School",
+          isHighSchool: true,
+          examDays: [7, 14, 21, 30],
+          dailyDecay: 0.03,
+          examReq: 3.0
+        };
+      }
+    }
+
+    function startScholarYear() {
+      const cfg = getScholarStageConfig(state.age);
+      if (state.name !== "GOAT James" && (state.age === 11 || state.age === 14)) {
+        state.gpa = round2(Math.max(0.0, state.gpa - 0.35));
+        addLog(`📉 Transitioning to <strong>${cfg.stage}</strong> is tough! Harder classes dropped your GPA to <strong>${state.gpa.toFixed(2)}</strong>.`, "bad");
+      }
+
+      if (state.age === 14 && (!state.department || state.department === "general")) {
+        state.phase = "scholar_choose_dept";
+        renderAll();
+        return;
+      }
+
+      state.scholarDay = 1;
+      state.scholarYearActive = true;
+      addLog(`📅 Started <strong>Age ${state.age} (${cfg.stage})</strong> — 30-Day Academic Year.`, "info");
       renderAll();
     }
 
-    function stepScholarYear(option = null) {
-      if (state.age < 9) {
-        const gain = round2(randUniform(2.0, 5.0));
-        state.iq = round2(state.iq + gain);
-        addLog(`📖 You learned the basics of reading and math (+${gain} IQ).`, "good");
-      } else if (state.age < 14) {
-        if (option === 1) {
-          const gain = round2(randUniform(4.0, 8.0));
-          state.iq = round2(state.iq + gain);
-          addLog(`📚 You read advanced textbooks! Your mind sharpens (+${gain} IQ).`, "good");
-        } else if (option === 2) {
-          const gain = round2(randUniform(0.05, 0.15));
-          state.gpa = round2(Math.min(4.0, state.gpa + gain));
-          addLog(`📝 You completed practice exams! Test scores improved (GPA now ${state.gpa.toFixed(2)}).`, "good");
-        } else if (option === 3) {
-          const gain = round2(randUniform(1.0, 2.0));
-          state.iq = round2(state.iq + gain);
-          addLog(`☕ You took a break and refreshed your mind (+${gain} IQ).`, "neutral");
+    function chooseDepartment(deptName) {
+      state.department = deptName;
+      state.phase = "scholar_loop";
+      state.scholarDay = 1;
+      state.scholarYearActive = true;
+      const displayDept = deptName.split(" ").map(w => w[0].toUpperCase() + w.slice(1)).join(" ");
+      addLog(`🏛️ Enrolled in the <strong>${displayDept}</strong> track! High School 30-Day Academic Year begins.`, "info");
+      renderAll();
+    }
+
+    function doScholarDay(choice, silent = false) {
+      const cfg = getScholarStageConfig(state.age);
+      const day = state.scholarDay;
+
+      if ((choice === 1 || choice === 2 || choice === 3) && state.energy <= 20) {
+        state.gpa = round2(Math.max(0.0, state.gpa - 0.12));
+        state.energy = Math.max(0, state.energy - 5);
+        if (!silent) {
+          addLog(`😵 [Day ${day}/30] You pushed through exhaustion and zoned out during class! (-0.12 GPA, -5 Energy)`, "bad");
         }
-      } else {
-        if (state.iq >= 120) {
-          const gpaGain = round2(randUniform(0.1, 0.3));
-          state.gpa = round2(Math.min(4.0, state.gpa + gpaGain));
-          state.money = round2(state.money + 500);
-          state.exams_passed += 1;
-          addLog(`🏆 High School Finals: You aced your exams with flying colors! (+$500 scholarship bonus, GPA: ${state.gpa.toFixed(2)})`, "gold");
-        } else if (state.iq >= 100) {
-          const gpaGain = round2(randUniform(0.0, 0.1));
-          state.gpa = round2(Math.min(4.0, state.gpa + gpaGain));
-          addLog(`✅ High School Finals: You passed your exams solidly (GPA: ${state.gpa.toFixed(2)}).`, "good");
-        } else {
-          const gpaDrop = round2(randUniform(0.1, 0.3));
-          state.gpa = round2(Math.max(1.0, state.gpa - gpaDrop));
-          addLog(`⚠️ High School Finals: You struggled with the exams and your grades slipped (GPA: ${state.gpa.toFixed(2)}).`, "bad");
+      } else if (choice === 1) {
+        const iqGain = randInt(2, 4);
+        state.iq = round2(state.iq + iqGain);
+        const netGpa = round2(0.04 - cfg.dailyDecay);
+        state.gpa = round2(Math.max(0.0, Math.min(4.0, state.gpa + netGpa)));
+        state.energy = Math.max(0, state.energy - 12);
+        if (!silent) {
+          addLog(`📖 [Day ${day}/30] Solid review session. (+${iqGain} IQ, +${netGpa.toFixed(2)} net GPA, -12 Energy)`, "good");
+        }
+      } else if (choice === 2) {
+        let iqGain = randInt(5, 9);
+        if (["computer science", "sciences", "medicine"].includes(state.department)) {
+          iqGain += 2;
+        }
+        state.iq = round2(state.iq + iqGain);
+        const netGpa = round2(0.09 - cfg.dailyDecay);
+        state.gpa = round2(Math.max(0.0, Math.min(4.0, state.gpa + netGpa)));
+        state.energy = Math.max(0, state.energy - 30);
+        if (!silent) {
+          addLog(`🔥 [Day ${day}/30] Deep cramming session paid off! (+${iqGain} IQ, +${netGpa.toFixed(2)} net GPA, -30 Energy)`, "good");
+        }
+      } else if (choice === 3) {
+        const iqGain = randInt(3, 6);
+        state.iq = round2(state.iq + iqGain);
+        state.energy = Math.max(0, state.energy - 22);
+        state.gpa = round2(Math.max(0.0, state.gpa - cfg.dailyDecay));
+
+        if (randInt(1, 100) <= 25) {
+          const prize = state.department === "computer science" ? 60 : 30;
+          state.money = round2(state.money + prize);
+          state.gpa = round2(Math.min(4.0, state.gpa + 0.05));
+          if (!silent) {
+            addLog(`🏆 [Day ${day}/30] Extracurricular success! (+${iqGain} IQ, +$${prize}, +0.05 GPA)`, "gold");
+          }
+        } else if (!silent) {
+          addLog(`🔬 [Day ${day}/30] Good project progress, but homework slipped slightly. (+${iqGain} IQ, -${cfg.dailyDecay.toFixed(2)} GPA)`, "neutral");
+        }
+      } else if (choice === 4) {
+        const energyGain = state.department === "liberal arts" ? 45 : 40;
+        state.energy = Math.min(100, state.energy + energyGain);
+        const restPenalty = round2(cfg.dailyDecay * 2);
+        state.gpa = round2(Math.max(0.0, state.gpa - restPenalty));
+        if (!silent) {
+          addLog(`☕ [Day ${day}/30] Took a break and recharged (+${energyGain} Energy), but fell behind in class (-${restPenalty.toFixed(2)} GPA).`, "neutral");
         }
       }
+
+      if (cfg.examDays.includes(day)) {
+        if (state.gpa >= cfg.examReq) {
+          state.exams_passed += 1;
+          if (cfg.isHighSchool) {
+            state.money = round2(state.money + 500);
+            addLog(`📝 <strong>EXAM CHECKPOINT (Day ${day}) PASSED!</strong> GPA ${state.gpa.toFixed(2)} ≥ ${cfg.examReq.toFixed(1)} → Earned <strong>$500</strong>!`, "gold");
+          } else {
+            addLog(`📝 <strong>EXAM CHECKPOINT (Day ${day}) PASSED!</strong> GPA ${state.gpa.toFixed(2)} ≥ ${cfg.examReq.toFixed(1)} — Grade checkpoint cleared.`, "good");
+          }
+        } else {
+          state.gpa = round2(Math.max(0.0, state.gpa - 0.25));
+          addLog(`❌ <strong>EXAM CHECKPOINT (Day ${day}) FAILED!</strong> GPA was below ${cfg.examReq.toFixed(1)} (-0.25 GPA penalty → now ${state.gpa.toFixed(2)}).`, "bad");
+        }
+      }
+
+      if (state.scholarDay >= 30) {
+        finishScholarYear(cfg);
+      } else {
+        state.scholarDay += 1;
+        if (!silent) renderAll();
+      }
+    }
+
+    function simRemainingScholarYear() {
+      while (state.scholarYearActive) {
+        let action = 1;
+        if (state.energy <= 30) {
+          action = 4;
+        } else if (state.gpa < 3.6 && state.energy >= 45) {
+          action = 2;
+        } else {
+          action = 1;
+        }
+        doScholarDay(action, true);
+      }
+    }
+
+    function finishScholarYear(cfg) {
+      state.scholarYearActive = false;
+      state.energy = Math.min(100, state.energy + 30);
+      addLog(`📊 End of Age ${state.age} (${cfg.stage}): Final Yearly GPA <strong>${state.gpa.toFixed(2)}</strong> | IQ: ${formatStat(state.iq)} | Cash: ${formatMoney(state.money)} (+30% Summer Energy recovery).`, "info");
 
       state.age += 1;
       if (state.age >= 18) {
         state.phase = "graduated";
         const finalGPA = state.gpa.toFixed(2);
-        let gradMsg = `🎓 You graduated high school with a final GPA of <strong>${finalGPA}</strong>! `;
+        let gradMsg = `🎓 ${state.name} Graduated High School at Age 18 with a final GPA of <strong>${finalGPA}</strong> and <strong>${formatMoney(state.money)}</strong>! `;
         if (state.gpa >= 3.8) {
           gradMsg += "Valedictorian material! Full-ride university scholarships await you.";
           showToast("VALEDICTORIAN!", `Graduated with a ${finalGPA} GPA!`, "gold");
@@ -1496,8 +1612,8 @@
       let stageLabel = "Newborn";
       if (state.age >= 18) stageLabel = "Graduated";
       else if (state.age >= 14) stageLabel = `Grade ${state.age - 5} (HS)`;
-      else if (state.age >= 10) stageLabel = "Middle School";
-      else if (state.age >= 4) stageLabel = "Childhood";
+      else if (state.age >= 11) stageLabel = "Middle School";
+      else if (state.age >= 5) stageLabel = "Elementary";
       else if (state.age >= 2) stageLabel = "Toddler";
       document.getElementById("charStageDisplay").textContent = stageLabel;
 
@@ -1529,7 +1645,7 @@
           subRow.classList.add("flex");
           subLabel.textContent = "Sport & Team";
           subVal.textContent = state.team ? `${state.sport.toUpperCase()} (${state.team})` : state.sport.toUpperCase();
-        } else if (state.path === "scholar" && state.department) {
+        } else if (state.path === "scholar" && state.department && state.department !== "general") {
           subRow.classList.remove("hidden");
           subRow.classList.add("flex");
           subLabel.textContent = "Department";
@@ -1745,67 +1861,98 @@
 
       if (state.phase === "scholar_choose_dept") {
         iconEl.textContent = "🏛️";
-        titleEl.textContent = "Choose Your Department of Study";
-        promptEl.textContent = "Select the academic department you will specialize in throughout school:";
+        titleEl.textContent = "Age 14 — Choose Your Department of Study";
+        promptEl.textContent = "Welcome to High School! Select the academic department you will specialize in for Grades 9–12:";
         actionsEl.innerHTML = `
           <button onclick="chooseDepartment('computer science')" class="p-4 rounded-xl bg-slate-800 hover:bg-indigo-500/20 border border-slate-700 hover:border-indigo-500 text-left transition active:scale-95">
             <div class="font-extrabold text-white">💻 Computer Science</div>
-            <div class="text-xs text-slate-400 mt-1">Algorithms, software engineering, and systems.</div>
+            <div class="text-xs text-slate-400 mt-1">+2 bonus IQ on Cramming & $60 double prize money in Academic Clubs!</div>
           </button>
           <button onclick="chooseDepartment('medicine')" class="p-4 rounded-xl bg-slate-800 hover:bg-rose-500/20 border border-slate-700 hover:border-rose-500 text-left transition active:scale-95">
             <div class="font-extrabold text-white">🩺 Medicine</div>
-            <div class="text-xs text-slate-400 mt-1">Anatomy, clinical diagnostics, and pre-med rigor.</div>
+            <div class="text-xs text-slate-400 mt-1">+2 bonus IQ on Cramming; clinical rigor and pre-med focus.</div>
           </button>
           <button onclick="chooseDepartment('sciences')" class="p-4 rounded-xl bg-slate-800 hover:bg-emerald-500/20 border border-slate-700 hover:border-emerald-500 text-left transition active:scale-95">
             <div class="font-extrabold text-white">🔬 Sciences</div>
-            <div class="text-xs text-slate-400 mt-1">Physics, Biology, Chemistry, Geology, etc.</div>
+            <div class="text-xs text-slate-400 mt-1">Physics, Biology, Chemistry, Geology (+2 bonus IQ on Cramming).</div>
           </button>
           <button onclick="chooseDepartment('liberal arts')" class="p-4 rounded-xl bg-slate-800 hover:bg-amber-500/20 border border-slate-700 hover:border-amber-500 text-left transition active:scale-95">
             <div class="font-extrabold text-white">📜 Liberal Arts</div>
-            <div class="text-xs text-slate-400 mt-1">Philosophy, history, literature, and humanities.</div>
+            <div class="text-xs text-slate-400 mt-1">Extra recovery (+45 Energy) when taking a break & resting.</div>
           </button>
         `;
         return;
       }
 
       if (state.phase === "scholar_loop") {
-        if (state.age < 9) {
-          iconEl.textContent = "✏️";
-          titleEl.textContent = `Early Elementary (Age ${state.age})`;
-          promptEl.textContent = "You are a young child learning the basics of reading and math.";
+        const cfg = getScholarStageConfig(state.age);
+
+        if (!state.scholarYearActive) {
+          iconEl.textContent = cfg.isHighSchool ? "🎓" : state.age >= 11 ? "📖" : "✏️";
+          titleEl.textContent = `${cfg.stage} — Age ${state.age} (30-Day Academic Year)`;
+          const examSummary = cfg.isHighSchool
+            ? `4 Exams (Days 7, 14, 21, 30) • Pass Req: <strong>${cfg.examReq.toFixed(1)} GPA</strong> • Reward: <strong>$500 per passed exam</strong>`
+            : `1 Final Exam (Day 30) • Pass Req: <strong>${cfg.examReq.toFixed(1)} GPA</strong>`;
+          promptEl.innerHTML = `
+            Ready to start your 30-day school year in <strong>${cfg.stage}</strong>!<br>
+            <span class="text-xs text-slate-400 mt-1 inline-block">Daily Coursework Decay: -${cfg.dailyDecay.toFixed(2)} GPA/day • ${examSummary}</span>
+          `;
           actionsEl.innerHTML = `
-            <button onclick="stepScholarYear()" class="p-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-bold text-white transition active:scale-95 sm:col-span-2">
-              Continue Learning (+IQ) →
+            <button onclick="startScholarYear()" class="p-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-bold text-white transition active:scale-95 sm:col-span-2">
+              Start Age ${state.age} School Year (Day 1/30) →
             </button>
           `;
-        } else if (state.age < 14) {
-          iconEl.textContent = "📖";
-          titleEl.textContent = `Middle School Studies (Age ${state.age})`;
-          promptEl.textContent = "You are in middle school. How will you spend your study time this year?";
-          actionsEl.innerHTML = `
-            <button onclick="stepScholarYear(1)" class="p-3.5 rounded-xl bg-slate-800 hover:bg-sky-500/20 border border-slate-700 hover:border-sky-500 text-left transition active:scale-95">
-              <div class="font-bold text-white">📚 Read Advanced Textbooks (1)</div>
-              <div class="text-xs text-slate-400">Significant IQ boost (+4..8 IQ)</div>
-            </button>
-            <button onclick="stepScholarYear(2)" class="p-3.5 rounded-xl bg-slate-800 hover:bg-emerald-500/20 border border-slate-700 hover:border-emerald-500 text-left transition active:scale-95">
-              <div class="font-bold text-white">📝 Do Practice Exams (2)</div>
-              <div class="text-xs text-slate-400">GPA boost (+0.05..0.15 GPA, max 4.0)</div>
-            </button>
-            <button onclick="stepScholarYear(3)" class="p-3.5 rounded-xl bg-slate-800 hover:bg-amber-500/20 border border-slate-700 hover:border-amber-500 text-left transition active:scale-95 sm:col-span-2">
-              <div class="font-bold text-white">☕ Take a Break & Relax (3)</div>
-              <div class="text-xs text-slate-400">Refresh your mind (+1..2 IQ)</div>
-            </button>
-          `;
-        } else {
-          iconEl.textContent = "🎓";
-          titleEl.textContent = `High School Finals Season (Grade ${state.age - 5})`;
-          promptEl.textContent = "Finals week has arrived! Your exam performance scales with your IQ (120+ earns $500 scholarship bonuses).";
-          actionsEl.innerHTML = `
-            <button onclick="stepScholarYear()" class="p-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-extrabold text-white transition active:scale-95 sm:col-span-2">
-              📝 Take High School Final Exams →
-            </button>
-          `;
+          return;
         }
+
+        const nextExam = cfg.examDays.find(d => d >= state.scholarDay) || 30;
+        const isExamToday = cfg.examDays.includes(state.scholarDay);
+        badgeEl.classList.remove("hidden");
+        badgeEl.textContent = `Day ${state.scholarDay}/30 • ${isExamToday ? "📝 EXAM TODAY!" : `Next Exam: Day ${nextExam}`} (Req ${cfg.examReq.toFixed(1)})`;
+
+        iconEl.textContent = isExamToday ? "📝" : "📚";
+        titleEl.textContent = `${cfg.stage} — Day ${state.scholarDay} of 30`;
+
+        const lowEnergyWarning = state.energy <= 20
+          ? `<div class="mt-2 p-2.5 rounded-lg bg-rose-950/70 border border-rose-500/50 text-xs text-rose-200 font-semibold">⚠️ WARNING: Exhausted (${Math.round(state.energy)}% Energy)! Studying at or below 20% energy causes brain fog (-0.12 GPA). Take a break!</div>`
+          : "";
+        const examTodayNotice = isExamToday
+          ? `<div class="mt-2 p-2.5 rounded-lg bg-amber-950/60 border border-amber-500/40 text-xs text-amber-200 font-semibold">📝 EXAM CHECKPOINT TODAY! Ensure your GPA finishes at or above ${cfg.examReq.toFixed(1)}${cfg.isHighSchool ? " to earn $500!" : "."}</div>`
+          : "";
+
+        promptEl.innerHTML = `
+          Manage your studies and energy carefully across the 30-day school year (Daily coursework decay: <strong>-${cfg.dailyDecay.toFixed(2)} GPA</strong>).
+          ${lowEnergyWarning}
+          ${examTodayNotice}
+        `;
+
+        const netLight = (0.04 - cfg.dailyDecay).toFixed(2);
+        const netCram = (0.09 - cfg.dailyDecay).toFixed(2);
+        const cramBonus = ["computer science", "sciences", "medicine"].includes(state.department) ? "+2 Dept IQ, " : "";
+        const restGain = state.department === "liberal arts" ? 45 : 40;
+        const restDrop = (cfg.dailyDecay * 2).toFixed(2);
+
+        actionsEl.innerHTML = `
+          <button onclick="doScholarDay(1)" class="p-3.5 rounded-xl bg-slate-800 hover:bg-sky-500/20 border border-slate-700 hover:border-sky-500 text-left transition active:scale-95">
+            <div class="font-bold text-white">📖 1. Light Review</div>
+            <div class="text-xs text-slate-400">+2..4 IQ, +${netLight} net GPA | -12 Energy</div>
+          </button>
+          <button onclick="doScholarDay(2)" class="p-3.5 rounded-xl bg-slate-800 hover:bg-indigo-500/20 border border-slate-700 hover:border-indigo-500 text-left transition active:scale-95">
+            <div class="font-bold text-white">🔥 2. Intense Study / Cramming</div>
+            <div class="text-xs text-slate-400">+5..9 IQ (${cramBonus}+${netCram} net GPA) | -30 Energy</div>
+          </button>
+          <button onclick="doScholarDay(3)" class="p-3.5 rounded-xl bg-slate-800 hover:bg-emerald-500/20 border border-slate-700 hover:border-emerald-500 text-left transition active:scale-95">
+            <div class="font-bold text-white">🔬 3. Academic Club / Research</div>
+            <div class="text-xs text-slate-400">+3..6 IQ, 25% prize cash, -${cfg.dailyDecay.toFixed(2)} GPA | -22 Energy</div>
+          </button>
+          <button onclick="doScholarDay(4)" class="p-3.5 rounded-xl bg-slate-800 hover:bg-amber-500/20 border border-slate-700 hover:border-amber-500 text-left transition active:scale-95">
+            <div class="font-bold text-white">☕ 4. Take a Break & Rest</div>
+            <div class="text-xs text-slate-400">+${restGain} Energy | -${restDrop} GPA (skipped study)</div>
+          </button>
+          <button onclick="simRemainingScholarYear()" class="p-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-center transition active:scale-95 sm:col-span-2">
+            <span class="text-xs font-bold text-indigo-300">⏩ Sim Rest of 30-Day School Year (Auto-Balance Study & Rest)</span>
+          </button>
+        `;
         return;
       }
 
