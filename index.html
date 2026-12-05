@@ -649,7 +649,7 @@
           if (state.athletic > 600 && state.iq > 600 && state.shooting > 85) {
             state.team = "VARSITY";
             state.factor1 = 95; state.factor2 = 1100; state.factor3 = 1100;
-          } else if (state.athletic > 600 || state.iq > 600 || state.shooting > 85) {
+          } else if ((state.athletic > 600 || state.iq > 600 || state.shooting > 85) || state.grade > 9) {
             state.team = "JV";
             state.factor1 = 85; state.factor2 = 800; state.factor3 = 800;
           } else {
@@ -690,7 +690,7 @@
           if (state.athletic > 600 && state.iq > 600 && state.shooting > 85 && state.speed > 500) {
             state.team = "VARSITY";
             state.factor1 = 95; state.factor2 = 1100; state.factor3 = 1100; state.factor4 = 800;
-          } else if (state.athletic > 600 || state.iq > 600 || state.shooting > 85 || state.speed > 500) {
+          } else if ((state.athletic > 600 || state.iq > 600 || state.shooting > 85 || state.speed > 500) || state.grade > 9) {
             state.team = "JV";
             state.factor1 = 85; state.factor2 = 800; state.factor3 = 800; state.factor4 = 500;
           } else {
@@ -835,7 +835,12 @@
         }
         if (your_score > opp_score) {
           state.wins += 1;
-          addLog(`🏀 HS Game ${state.games + 1}: Victory (${your_score}-${opp_score})${overtime > 0 ? ` in ${overtime} OT` : ""}!`, "good");
+          let payout = 0;
+          if (state.team === "VARSITY") payout = 100;
+          else if (state.team === "JV") payout = 50;
+          else if (state.team === "FROSH") payout = 25;
+          state.money = round2(state.money + payout);
+          addLog(`🏀 HS Game ${state.games + 1}: Victory (${your_score}-${opp_score})${overtime > 0 ? ` in ${overtime} OT` : ""}! (+$${payout})`, "good");
         } else {
           state.losses += 1;
           state.iq = round2(state.iq + 2);
@@ -859,10 +864,25 @@
 
         if (your_score > opp_score) {
           state.wins += 1;
-          if (your_score >= 3 && opp_score === 0) {
-            addLog(`⚽ Match ${state.games + 1}: <strong>Clean sheet, AMAZING!</strong> Final score: ${your_score}-${opp_score}`, "good");
+          const isCleanSheetBonus = your_score >= 3 && opp_score === 0;
+          let payout = 0;
+          if (state.seasonType === "hs_soccer") {
+            if (isCleanSheetBonus) {
+              if (state.team === "VARSITY") payout = 200;
+              else if (state.team === "JV") payout = 100;
+              else if (state.team === "FROSH") payout = 50;
+            } else {
+              if (state.team === "VARSITY") payout = 100;
+              else if (state.team === "JV") payout = 50;
+              else if (state.team === "FROSH") payout = 25;
+            }
+            state.money = round2(state.money + payout);
+          }
+          const payoutTag = payout > 0 ? ` (+$${payout})` : "";
+          if (isCleanSheetBonus) {
+            addLog(`⚽ Match ${state.games + 1}: <strong>Clean sheet, AMAZING!</strong> Final score: ${your_score}-${opp_score}${payoutTag}`, "good");
           } else {
-            addLog(`⚽ Match ${state.games + 1}: You won, good job! Final score: ${your_score}-${opp_score}`, "good");
+            addLog(`⚽ Match ${state.games + 1}: You won, good job! Final score: ${your_score}-${opp_score}${payoutTag}`, "good");
           }
         } else if (opp_score > your_score) {
           state.losses += 1;
@@ -900,10 +920,25 @@
         else rank = randInt(6, 9);
 
         state.meets += 1;
-        if (rank === 1) { state.score += 10; addLog(`🏃 HS Meet ${state.meets}: <strong>1st Place!</strong> You won your event! (+10 pts)`, "good"); }
-        else if (rank === 2) { state.score += 8; addLog(`🏃 HS Meet ${state.meets}: <strong>2nd Place!</strong> Runner-up finish! (+8 pts)`, "good"); }
-        else if (rank === 3) { state.score += 6; addLog(`🏃 HS Meet ${state.meets}: <strong>3rd Place!</strong> Podium finish! (+6 pts)`, "good"); }
-        else { state.score += 3; addLog(`🏃 HS Meet ${state.meets}: ${rank}th Place! Keep training hard! (+3 pts)`, "neutral"); }
+        if (rank === 1) {
+          state.score += 10;
+          const payout = state.team === "VARSITY" ? 100 : 50;
+          state.money = round2(state.money + payout);
+          addLog(`🏃 HS Meet ${state.meets}: <strong>1st Place!</strong> You won your event! (+10 pts, +$${payout})`, "good");
+        } else if (rank === 2) {
+          state.score += 8;
+          const payout = state.team === "VARSITY" ? 50 : 25;
+          state.money = round2(state.money + payout);
+          addLog(`🏃 HS Meet ${state.meets}: <strong>2nd Place!</strong> Runner-up finish! (+8 pts, +$${payout})`, "good");
+        } else if (rank === 3) {
+          state.score += 6;
+          const payout = state.team === "VARSITY" ? 25 : 10;
+          state.money = round2(state.money + payout);
+          addLog(`🏃 HS Meet ${state.meets}: <strong>3rd Place!</strong> Podium finish! (+6 pts, +$${payout})`, "good");
+        } else {
+          state.score += 3;
+          addLog(`🏃 HS Meet ${state.meets}: ${rank}th Place! Keep training hard! (+3 pts)`, "neutral");
+        }
 
         if (state.meets >= 25) finishHSTrackSeason();
       }
