@@ -1,0 +1,2013 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YourLife — Life Simulation Game</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              900: '#312e81',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+    }
+    /* Custom scrollbar for life event feed */
+    .log-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .log-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.5);
+      border-radius: 9999px;
+    }
+    .log-scroll::-webkit-scrollbar-thumb {
+      background: rgba(99, 102, 241, 0.45);
+      border-radius: 9999px;
+    }
+    .log-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(99, 102, 241, 0.75);
+    }
+    @keyframes popIn {
+      0% { opacity: 0; transform: translateY(8px) scale(0.98); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-pop {
+      animation: popIn 0.22s ease-out forwards;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.4); }
+      50% { box-shadow: 0 0 20px 4px rgba(245, 158, 11, 0.25); }
+    }
+    .god-glow {
+      animation: pulseGlow 2.4s infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-950 text-slate-100 selection:bg-indigo-500 selection:text-white">
+
+  <!-- Top Navigation & Save Slots Bar -->
+  <header class="sticky top-0 z-30 bg-slate-900/90 backdrop-blur-md border-b border-slate-800">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center shadow-lg shadow-indigo-500/20 font-black text-lg text-white">
+          YL
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">YourLife</h1>
+            <span class="text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+              Life Sim
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 hidden sm:block">From crib to graduation — Athlete, Scholar, or Tycoon</p>
+        </div>
+      </div>
+
+      <!-- Action Controls -->
+      <div class="flex items-center gap-2">
+        <button id="openSavesBtn" onclick="toggleSavesModal(true)" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-100 text-xs sm:text-sm font-semibold border border-slate-700 transition flex items-center gap-2 shadow-sm">
+          <span>💾</span>
+          <span>Save Slots (3)</span>
+        </button>
+        <button onclick="startNewLife(false)" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 shadow-md shadow-indigo-600/25">
+          <span>🎲</span>
+          <span>New Life</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Banner for Rare Rolls / Achievements / Save Feedback -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Main Game Container -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+    <!-- Left Column: Character Profile & Live Stats HUD -->
+    <aside class="lg:col-span-4 flex flex-col gap-4">
+      <!-- Character Identity Card -->
+      <div id="identityCard" class="rounded-2xl bg-slate-900 border border-slate-800 p-5 shadow-xl relative overflow-hidden">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span id="genderBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                Male
+              </span>
+              <span id="rarityBadge" class="hidden text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                RARE
+              </span>
+            </div>
+            <h2 id="charNameDisplay" class="text-2xl font-black text-white mt-2 tracking-tight">Loading...</h2>
+            <p id="charSubtitleDisplay" class="text-xs text-slate-400 mt-0.5">Born at a local hospital</p>
+          </div>
+          <div class="text-right shrink-0 bg-slate-950/80 border border-slate-800 px-3.5 py-2 rounded-xl">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Age</div>
+            <div id="charAgeDisplay" class="text-2xl font-black text-indigo-400 leading-none mt-0.5">0</div>
+            <div id="charStageDisplay" class="text-[11px] text-slate-400 mt-1 font-medium">Newborn</div>
+          </div>
+        </div>
+
+        <!-- Active Path / Specialization Pill -->
+        <div class="mt-4 pt-3.5 border-t border-slate-800/80 flex items-center justify-between text-xs">
+          <span class="text-slate-400 font-medium">Career Path</span>
+          <span id="charPathDisplay" class="font-bold text-slate-200 bg-slate-800 px-2.5 py-1 rounded-lg">Undecided</span>
+        </div>
+        <div id="subSpecRow" class="mt-2 hidden items-center justify-between text-xs">
+          <span id="subSpecLabel" class="text-slate-400 font-medium">Specialty</span>
+          <span id="subSpecValue" class="font-bold text-indigo-300 bg-indigo-500/15 border border-indigo-500/30 px-2.5 py-1 rounded-lg">—</span>
+        </div>
+      </div>
+
+      <!-- Core Stats Grid -->
+      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 shadow-xl">
+        <div class="flex items-center justify-between mb-3.5">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Character Attributes</h3>
+          <span id="moneyDisplay" class="text-sm font-extrabold text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-0.5 rounded-lg">
+            $0.00
+          </span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <!-- Strength / Athletic -->
+          <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800/90">
+            <div class="flex items-center justify-between text-xs text-slate-400">
+              <span>💪 Strength</span>
+            </div>
+            <div id="statAthletic" class="text-lg font-extrabold text-white mt-1">0</div>
+          </div>
+
+          <!-- IQ -->
+          <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800/90">
+            <div class="flex items-center justify-between text-xs text-slate-400">
+              <span>🧠 IQ</span>
+            </div>
+            <div id="statIQ" class="text-lg font-extrabold text-sky-400 mt-1">0</div>
+          </div>
+
+          <!-- Shooting (Relevant for Basketball/Soccer) -->
+          <div id="cardShooting" class="p-3 rounded-xl bg-slate-950/70 border border-slate-800/90">
+            <div class="flex items-center justify-between text-xs text-slate-400">
+              <span>🎯 Shooting</span>
+            </div>
+            <div id="statShooting" class="text-lg font-extrabold text-amber-400 mt-1">0</div>
+          </div>
+
+          <!-- Speed (Relevant for Soccer/Track) -->
+          <div id="cardSpeed" class="p-3 rounded-xl bg-slate-950/70 border border-slate-800/90">
+            <div class="flex items-center justify-between text-xs text-slate-400">
+              <span>⚡ Speed</span>
+            </div>
+            <div id="statSpeed" class="text-lg font-extrabold text-purple-400 mt-1">0</div>
+          </div>
+
+          <!-- GPA (Relevant for Scholar) -->
+          <div id="cardGPA" class="hidden p-3 rounded-xl bg-slate-950/70 border border-slate-800/90 col-span-2">
+            <div class="flex items-center justify-between text-xs text-slate-400">
+              <span>🎓 Academic GPA</span>
+              <span class="text-[11px] text-slate-500">Max 4.00</span>
+            </div>
+            <div id="statGPA" class="text-lg font-extrabold text-emerald-400 mt-1">4.00</div>
+          </div>
+
+          <!-- Energy Bar -->
+          <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800/90 col-span-2">
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <span class="text-slate-400 font-medium">🔋 Energy</span>
+              <span id="statEnergyText" class="font-bold text-slate-200">100%</span>
+            </div>
+            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+              <div id="statEnergyBar" class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all duration-300" style="width: 100%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Save Bar -->
+      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 shadow-lg">
+        <div class="flex items-center justify-between mb-2.5">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Quick Save</span>
+          <span id="activeSlotIndicator" class="text-[11px] text-slate-500">Not saved yet</span>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <button onclick="saveToSlot(1)" class="py-2 px-2 rounded-xl bg-slate-800 hover:bg-indigo-600/30 hover:border-indigo-500/50 border border-slate-700 text-xs font-semibold text-slate-200 transition active:scale-95">
+            Save 1
+          </button>
+          <button onclick="saveToSlot(2)" class="py-2 px-2 rounded-xl bg-slate-800 hover:bg-indigo-600/30 hover:border-indigo-500/50 border border-slate-700 text-xs font-semibold text-slate-200 transition active:scale-95">
+            Save 2
+          </button>
+          <button onclick="saveToSlot(3)" class="py-2 px-2 rounded-xl bg-slate-800 hover:bg-indigo-600/30 hover:border-indigo-500/50 border border-slate-700 text-xs font-semibold text-slate-200 transition active:scale-95">
+            Save 3
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Right Column: Interactive Decision Stage & Life Feed -->
+    <section class="lg:col-span-8 flex flex-col gap-4">
+
+      <!-- Interactive Stage / Action Card -->
+      <div id="stageCard" class="rounded-2xl bg-gradient-to-b from-slate-900 to-slate-900/95 border border-slate-800 p-5 sm:p-6 shadow-xl">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
+          <div class="flex items-center gap-2">
+            <span id="stageIcon" class="text-xl">👶</span>
+            <h2 id="stageTitle" class="text-base sm:text-lg font-extrabold text-white">A New Beginning</h2>
+          </div>
+          <span id="seasonStatusBadge" class="hidden text-xs font-bold px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+            Record: 0-0
+          </span>
+        </div>
+
+        <!-- Prompt Description -->
+        <div id="stagePrompt" class="mt-4 text-sm sm:text-base text-slate-200 leading-relaxed">
+          Welcome! Choose your life path to begin your story.
+        </div>
+
+        <!-- Dynamic Action Buttons Container -->
+        <div id="stageActions" class="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- Buttons injected dynamically by JS -->
+        </div>
+      </div>
+
+      <!-- Life Chronicle / Event Log -->
+      <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 shadow-xl flex-1 flex flex-col min-h-[290px] max-h-[430px]">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Life Chronicle &amp; Events</h3>
+          </div>
+          <button onclick="clearLog()" class="text-xs text-slate-500 hover:text-slate-300 transition">
+            Clear Feed
+          </button>
+        </div>
+
+        <div id="eventLog" class="log-scroll flex-1 overflow-y-auto space-y-2 pr-1 text-sm">
+          <!-- Log entries injected dynamically -->
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- Save Slots Modal -->
+  <div id="savesModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-xl w-full p-5 sm:p-6 shadow-2xl animate-pop">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div>
+          <h3 class="text-lg font-extrabold text-white">Save Slots</h3>
+          <p class="text-xs text-slate-400">Your progress is stored locally in your browser.</p>
+        </div>
+        <button onclick="toggleSavesModal(false)" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-bold">
+          ✕
+        </button>
+      </div>
+
+      <div id="saveSlotsContainer" class="mt-4 space-y-3">
+        <!-- Rendered by JS -->
+      </div>
+
+      <div class="mt-5 pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
+        <span class="text-[11px] text-slate-500">Tip: You can also roll Easter Egg characters anytime!</span>
+        <div class="flex items-center gap-2">
+          <button onclick="toggleSavesModal(false)" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 transition">
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Logic Engine -->
+  <script>
+    // =========================================================================
+    // EXACT NAME & EASTER EGG POOLS FROM YourLife.py
+    // =========================================================================
+    const FIRST_POOL = [
+      "John", "Michael", "Joshua", "Hunter", "Dylan", "Travis",
+      "Brody", "Matthew", "Elliot", "Ronald", "Andrew", "Cameron", "GOAT",
+      "Jessica", "Gabriela", "Mary", "Jocelyn", "Karen", "Liliana",
+      "Kayla", "Layla", "Vienna", "Rebecca", "Ava", "Abby", "Sabrina",
+      "filler", "filler", "filler", "filler", "filler", "filler",
+      "filler", "filler", "filler", "filler", "filler", "filler",
+      "filler", "filler", "filler", "filler", "filler", "filler",
+      "filler", "filler", "filler", "filler", "filler", "filler",
+      "filler", "filler", "filler", "filler", "filler", "filler"
+    ];
+
+    const GENDER_FIRST_LIST = [
+      "John", "Michael", "Joshua", "Hunter", "Dylan", "Travis",
+      "Brody", "Matthew", "Elliot", "Ronald", "Andrew", "Cameron", "GOAT",
+      "Jessica", "Gabriela", "Mary", "Jocelyn", "Karen", "Liliana",
+      "Kayla", "Layla", "Vienna", "Rebecca", "Ava", "Abby", "Sabrina"
+    ];
+
+    const CLEAN_FIRST = [
+      "John", "Michael", "Joshua", "Hunter", "Dylan", "Travis",
+      "Brody", "Matthew", "Elliot", "Ronald", "Andrew", "Cameron",
+      "Jessica", "Gabriela", "Mary", "Jocelyn", "Karen", "Liliana",
+      "Kayla", "Layla", "Vienna", "Rebecca", "Ava", "Abby", "Sabrina"
+    ];
+
+    const LAST_POOL = [
+      "Smith", "Johnson", "Martinez", "Rodriguez", "Garcia", "Yu",
+      "Wang", "Suzuki", "Hughes", "Mendoza", "Owens", "Wagner",
+      "Adams", "Anderson", "Stevens", "Allison", "James", "Lincoln"
+    ];
+
+    const MAMA_MESSAGES = [
+      "Your mom said: \"HEY! YOU NEED TO BUY THAT CAR! I'M SICK OF TAKING YOU PLACES AND I'M GETTING OLD!\"",
+      "Your mom said: \"BUY IT...NOW!!!\"",
+      "Your mom said: \"WHAT KIND OF CHILD DID I RAISE? MAKING YOUR MAMA DO ALL THE WORK FOR YOU, BE HELPFUL BUY THAT CAR!\"",
+      "Your mom said: \"HOW ARE YOU GOING TO GET OUT THERE? YOU NEED TO BUY THAT CAR OR YOU ARE A DISGRACE!\"",
+      "Your mom said: \"YOU ARE SUCH A BUM! YOU HAVE $10,000 AND YOU DON'T BUY YA MAMA A GIFT! MAKE ME RELAX, I'M OLD!!!\"",
+      "Your mom said: \"WHO DO YOU THINK YOU ARE? ARE YOU SOMEONE WHO LETS HIS MAMA GO BROKE AND HER CHILD GET RICH. YOUR RICH ENOUGH GET THAT CAR!\""
+    ];
+
+    const SAVE_STORAGE_KEY = "YourLife_SaveSlots_v1";
+
+    // =========================================================================
+    // HELPER MATH FUNCTIONS (Mirroring Python random.randint / uniform / round)
+    // =========================================================================
+    function randInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function randUniform(min, max) {
+      return Math.random() * (max - min) + min;
+    }
+
+    function round2(num) {
+      return Math.round((num + Number.EPSILON) * 100) / 100;
+    }
+
+    function round1(num) {
+      return Math.round((num + Number.EPSILON) * 10) / 10;
+    }
+
+    function formatMoney(val) {
+      return "$" + Number(val).toLocaleString("en-US", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function formatStat(val) {
+      return Number(val).toLocaleString("en-US", {
+        maximumFractionDigits: 2
+      });
+    }
+
+    function randomChoice(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    // =========================================================================
+    // CENTRAL GAME STATE OBJECT
+    // =========================================================================
+    let state = {};
+
+    function createInitialState() {
+      return {
+        name: "",
+        first_name: "",
+        last_name: "",
+        gender: "",
+        rarity: "", // "", "RARE", "GOD"
+        age: 0,
+        path: "", // "", "athlete", "scholar", "business"
+
+        // Core Stats
+        athletic: 0.0,
+        iq: 0.0,
+        money: 0.0,
+        energy: 100.0,
+        shooting: 0,
+        speed: 0.0,
+        gpa: 4.0,
+
+        // Bonuses
+        bonusIQ: 0.0,
+        bonusAthletic: 0.0,
+        bonusMoney: 0.0,
+
+        // Athlete Path State
+        have_sport: false,
+        sport: "", // "basketball", "soccer", "track"
+        factor1: 80,
+        factor2: 110.0,
+        factor3: 100.0,
+        factor4: 20.0,
+        tfactor1: 100.0,
+        tfactor2: 90.0,
+
+        // Season Sub-loop State (so each click is an interactive step)
+        seasonActive: false,
+        seasonType: "", // "youth_bball", "hs_bball", "youth_soccer", "hs_soccer", "youth_track", "hs_track"
+        practice_days: 0,
+        games: 0,
+        meets: 0,
+        wins: 0,
+        losses: 0,
+        draws: 0,
+        score: 0,
+        team: "",
+        grade: 9,
+
+        // Scholar Path State
+        department: "", // "computer science", "medicine", "sciences", "liberal arts"
+        exams_passed: 0,
+
+        // Business Path State
+        have_business: false,
+        business: "", // "1", "2", "3"
+        businessname: "",
+        printer3D: false,
+        food: false,
+        cost: 0.05,
+        upgrade3D: false,
+        maxVol: 1000,
+        base: 10,
+        car: false,
+        mamarage: 0,
+        pendingCarPrompt: false,
+        pendingUpgradePrompt: false,
+        luxuryFood: false,
+        foodCost: 10.0,
+        maxOrd: 3,
+        tutoring_rate: 15.0,
+        tutoring_upgrade: false,
+        tutoring_max_students: 3,
+        customersServedThisYear: 0,
+        businessYearActive: false,
+
+        // Game Flow Phase
+        phase: "choose_path", // "choose_path", "athlete_loop", "scholar_loop", "business_loop", "graduated"
+        logs: []
+      };
+    }
+
+    // =========================================================================
+    // LOGGING & TOAST UI
+    // =========================================================================
+    function addLog(text, type = "neutral") {
+      const entry = {
+        age: state.age,
+        text,
+        type,
+        id: Date.now() + Math.random()
+      };
+      state.logs.unshift(entry);
+      if (state.logs.length > 80) {
+        state.logs.pop();
+      }
+      renderLogs();
+    }
+
+    function clearLog() {
+      state.logs = [];
+      renderLogs();
+    }
+
+    function renderLogs() {
+      const logEl = document.getElementById("eventLog");
+      if (!state.logs || state.logs.length === 0) {
+        logEl.innerHTML = `<div class="text-slate-500 text-xs italic py-6 text-center">No events recorded yet. Make a choice above!</div>`;
+        return;
+      }
+
+      const typeStyles = {
+        neutral: "bg-slate-950/60 border-slate-800/80 text-slate-300",
+        good: "bg-emerald-950/40 border-emerald-500/30 text-emerald-200",
+        bad: "bg-rose-950/40 border-rose-500/30 text-rose-200",
+        gold: "bg-amber-950/45 border-amber-500/40 text-amber-200 font-medium",
+        info: "bg-indigo-950/40 border-indigo-500/30 text-indigo-200",
+        mama: "bg-red-950/60 border-red-500/50 text-red-200 font-semibold"
+      };
+
+      logEl.innerHTML = state.logs.map(item => {
+        const cls = typeStyles[item.type] || typeStyles.neutral;
+        return `
+          <div class="p-3 rounded-xl border ${cls} animate-pop flex items-start gap-2.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-900/90 text-slate-400 shrink-0 mt-0.5">
+              Age ${item.age}
+            </span>
+            <div class="leading-snug">${item.text}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function showToast(title, message, variant = "info") {
+      const container = document.getElementById("toastContainer");
+      const colors = {
+        info: "bg-slate-900 border-indigo-500/50 text-white",
+        good: "bg-slate-900 border-emerald-500/50 text-emerald-100",
+        gold: "bg-slate-900 border-amber-400 text-amber-100",
+        warn: "bg-slate-900 border-rose-500/60 text-rose-100"
+      };
+      const toast = document.createElement("div");
+      toast.className = `pointer-events-auto rounded-xl border p-3.5 shadow-2xl animate-pop ${colors[variant] || colors.info}`;
+      toast.innerHTML = `
+        <div class="text-xs font-extrabold uppercase tracking-wider opacity-80">${title}</div>
+        <div class="text-sm font-medium mt-0.5">${message}</div>
+      `;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        toast.style.transform = "translateY(6px)";
+        toast.style.transition = "all 0.25s ease";
+        setTimeout(() => toast.remove(), 260);
+      }, 3600);
+    }
+
+    // =========================================================================
+    // CHARACTER CREATION (Exact Python Logic)
+    // =========================================================================
+    function defineNameAndGender(forcedFirst = null, forcedLast = null) {
+      let first_name = forcedFirst || randomChoice(FIRST_POOL);
+      let last_name = forcedLast || randomChoice(LAST_POOL);
+
+      if (!forcedFirst) {
+        if ((first_name === "GOAT" && last_name !== "James") || first_name === "filler") {
+          first_name = randomChoice(CLEAN_FIRST);
+        }
+      }
+
+      const fullName = first_name + " " + last_name;
+      const idx = GENDER_FIRST_LIST.indexOf(first_name);
+      const gender = idx < Math.floor(GENDER_FIRST_LIST.length / 2) ? "male" : "female";
+
+      state.first_name = first_name;
+      state.last_name = last_name;
+      state.name = fullName;
+      state.gender = gender;
+    }
+
+    function startNewLife(forceEasterEgg = false) {
+      state = createInitialState();
+      document.getElementById("activeSlotIndicator").textContent = "Unsaved run";
+
+      if (forceEasterEgg) {
+        const eggs = [
+          ["GOAT", "James"],
+          ["Joshua", "Yu"],
+          ["John", "Adams"]
+        ];
+        const pick = randomChoice(eggs);
+        defineNameAndGender(pick[0], pick[1]);
+      } else {
+        defineNameAndGender();
+      }
+
+      addLog(`Welcome <strong>${state.name}</strong>! You were just born today as a ${state.gender} at a local hospital.`, "info");
+
+      if (state.name === "John Adams") {
+        state.rarity = "RARE 1 in 450";
+        state.bonusIQ = 10.0;
+        addLog("🌟 You share the name with the 2nd President of the United States! <strong>RARE NAME! 1 in 450</strong> (+10 IQ)", "gold");
+        showToast("RARE NAME! (1 in 450)", "John Adams — +10 Bonus IQ!", "gold");
+      } else if (state.name === "Joshua Yu") {
+        state.rarity = "RARE 1 in 450";
+        state.bonusIQ = 1000.0;
+        addLog("🌟 You share the name with the creator of the game! <strong>RARE NAME! 1 in 450</strong> (+1,000 IQ)", "gold");
+        showToast("CREATOR EASTER EGG! (1 in 450)", "Joshua Yu — +1,000 Bonus IQ!", "gold");
+      } else if (state.name === "GOAT James") {
+        state.rarity = "GOD STATUS 1 in 1,008";
+        state.bonusIQ = 1000.0;
+        state.bonusAthletic = 999999.0;
+        state.bonusMoney = 1000000000.0;
+        addLog("👑 <strong>GOD STATUS NAME! 1 in 1,008</strong> — You will be the goat of basketball! (+1,000 IQ, +999,999 Strength, +$1,000,000,000)", "gold");
+        showToast("GOD STATUS ROLL! (1 in 1,008)", "GOAT James unlocked! Basketball destiny locked.", "gold");
+        selectPath("athlete");
+        return;
+      }
+
+      state.phase = "choose_path";
+      renderAll();
+    }
+
+    // =========================================================================
+    // PATH SELECTION
+    // =========================================================================
+    function selectPath(chosenPath) {
+      state.path = chosenPath;
+
+      if (chosenPath === "athlete") {
+        state.age = 2;
+        state.athletic = 75.0 + state.bonusAthletic;
+        state.iq = 90.0 + state.bonusIQ;
+        state.money = 0.0 + state.bonusMoney;
+        state.energy = 100.0;
+        state.phase = "athlete_loop";
+        addLog("🏅 You chose to be an <strong>Athlete</strong>! You will be strong and fast. Good luck out there!", "good");
+
+        if (state.name === "GOAT James") {
+          state.sport = "basketball";
+          state.have_sport = true;
+          addLog("🏀 As <strong>GOAT James</strong>, basketball automatically chooses you!", "gold");
+        }
+      } else if (chosenPath === "scholar") {
+        state.age = 5;
+        state.iq = 110.0 + state.bonusIQ;
+        state.athletic = 30.0 + state.bonusAthletic;
+        state.money = 0.0 + state.bonusMoney;
+        state.energy = 100.0;
+        state.gpa = 4.0;
+        state.phase = "scholar_choose_dept";
+        addLog("📚 You chose to be a <strong>Scholar</strong>! You will be super smart!", "good");
+      } else if (chosenPath === "business") {
+        state.age = 2;
+        state.athletic = 40.0 + state.bonusAthletic;
+        state.iq = 100.0 + state.bonusIQ;
+        state.money = 1.0 + state.bonusMoney;
+        state.energy = 100.0;
+        state.phase = "business_loop";
+        addLog("💼 You chose <strong>Business &amp; Investing</strong>! You will be rich!", "good");
+      }
+
+      renderAll();
+    }
+
+    // =========================================================================
+    // PATH 1: ATHLETE ENGINE (Youth & High School Basketball, Soccer, Track)
+    // =========================================================================
+    function chooseSport(sportName) {
+      state.sport = sportName;
+      state.have_sport = true;
+      addLog(`You committed to playing <strong>${sportName.toUpperCase()}</strong>!`, "info");
+      renderAll();
+    }
+
+    function initAthleteSeason() {
+      state.seasonActive = true;
+      state.practice_days = 0;
+      state.games = 0;
+      state.meets = 0;
+      state.wins = 0;
+      state.losses = 0;
+      state.draws = 0;
+      state.score = 0;
+
+      const isHS = state.age >= 14;
+      if (isHS) {
+        if (state.age === 14) state.grade = 9;
+        else if (state.age === 15) state.grade = 10;
+        else if (state.age === 16) state.grade = 11;
+        else state.grade = 12;
+      }
+
+      if (state.sport === "basketball") {
+        if (!isHS) {
+          state.seasonType = "youth_bball";
+          if (state.age > 5 && state.name !== "GOAT James") {
+            state.shooting -= randInt(20, 30);
+            state.athletic -= randInt(20, 30);
+            state.iq -= randInt(20, 30);
+          }
+          if (state.shooting < 50) state.shooting = 50;
+          if (state.iq < 30) state.iq = 30;
+          if (state.athletic < 30) state.athletic = 30;
+        } else {
+          state.seasonType = "hs_bball";
+          if (state.age === 14 && state.name !== "GOAT James") {
+            state.shooting -= randInt(20, 30);
+            state.athletic -= randInt(20, 30);
+            state.iq -= randInt(20, 30);
+          }
+          if (state.age > 14 && state.name !== "GOAT James") {
+            state.shooting -= randInt(10, 14);
+            state.athletic -= randInt(10, 20);
+            state.iq -= randInt(10, 20);
+          }
+          if (state.shooting < 50) state.shooting = 50;
+          if (state.iq < 30) state.iq = 30;
+          if (state.athletic < 30) state.athletic = 30;
+
+          if (state.athletic > 600 && state.iq > 600 && state.shooting > 85) {
+            state.team = "VARSITY";
+            state.factor1 = 95; state.factor2 = 1100; state.factor3 = 1100;
+          } else if (state.athletic > 600 || state.iq > 600 || state.shooting > 85) {
+            state.team = "JV";
+            state.factor1 = 85; state.factor2 = 800; state.factor3 = 800;
+          } else {
+            state.team = "FROSH";
+            state.factor1 = 75; state.factor2 = 350; state.factor3 = 350;
+          }
+          addLog(`🏀 High School Grade ${state.grade}: You made the <strong>${state.team}</strong> basketball team!`, "info");
+        }
+      } else if (state.sport === "soccer") {
+        if (!isHS) {
+          state.seasonType = "youth_soccer";
+          if (state.age > 5) {
+            state.shooting -= randInt(20, 30);
+            state.athletic -= randInt(20, 30);
+            state.iq -= randInt(20, 30);
+            state.speed -= randInt(10, 20);
+          }
+          if (state.shooting < 50) state.shooting = 50;
+          if (state.speed < 5.0) state.speed = 5.0;
+          if (state.iq < 30) state.iq = 30;
+          if (state.athletic < 30) state.athletic = 30;
+        } else {
+          state.seasonType = "hs_soccer";
+          if (state.age === 14) {
+            state.shooting -= randInt(20, 30);
+            state.athletic -= randInt(20, 30);
+            state.iq -= randInt(20, 30);
+          }
+          if (state.age > 14) {
+            state.shooting -= randInt(10, 14);
+            state.athletic -= randInt(10, 20);
+            state.iq -= randInt(10, 20);
+          }
+          if (state.shooting < 50) state.shooting = 50;
+          if (state.iq < 30) state.iq = 30;
+          if (state.athletic < 30) state.athletic = 30;
+
+          if (state.athletic > 600 && state.iq > 600 && state.shooting > 85 && state.speed > 500) {
+            state.team = "VARSITY";
+            state.factor1 = 95; state.factor2 = 1100; state.factor3 = 1100; state.factor4 = 800;
+          } else if (state.athletic > 600 || state.iq > 600 || state.shooting > 85 || state.speed > 500) {
+            state.team = "JV";
+            state.factor1 = 85; state.factor2 = 800; state.factor3 = 800; state.factor4 = 500;
+          } else {
+            state.team = "FROSH";
+            state.factor1 = 75; state.factor2 = 350; state.factor3 = 350; state.factor4 = 200;
+          }
+          if (state.speed < 5.0) state.speed = 5.0;
+          addLog(`⚽ High School Grade ${state.grade}: You made the <strong>${state.team}</strong> soccer team!`, "info");
+        }
+      } else if (state.sport === "track") {
+        if (!isHS) {
+          state.seasonType = "youth_track";
+          if (state.age > 5) {
+            state.athletic -= randInt(20, 30);
+            state.speed -= randInt(10, 20);
+          }
+          if (state.speed < 5.0) state.speed = 5.0;
+          if (state.athletic < 30) state.athletic = 30;
+        } else {
+          state.seasonType = "hs_track";
+          if (state.age === 14) {
+            state.athletic -= randInt(20, 30);
+            state.speed -= randInt(10, 20);
+          }
+          if (state.age > 14) {
+            state.athletic -= randInt(10, 20);
+            state.speed -= randInt(5, 12);
+          }
+          if (state.speed < 5.0) state.speed = 5.0;
+          if (state.athletic < 30) state.athletic = 30;
+
+          // Track has JV and VARSITY ONLY (No Frosh team)
+          if (state.athletic > 600 && state.speed > 500) {
+            state.team = "VARSITY";
+            state.tfactor1 = 95;
+            state.tfactor2 = 800;
+          } else {
+            state.team = "JV";
+            state.tfactor1 = 85;
+            state.tfactor2 = 500;
+          }
+          addLog(`🏃 High School Grade ${state.grade}: You placed onto the <strong>${state.team}</strong> track team!`, "info");
+        }
+      }
+
+      if (state.shooting > 99) state.shooting = 99;
+      renderAll();
+    }
+
+    function doPractice(option) {
+      if (state.sport === "basketball") {
+        if (option === 1) {
+          state.shooting += randInt(3, 7);
+          addLog("🏀 Practice: Worked on shooting (+Shooting).", "neutral");
+        } else if (option === 2) {
+          state.iq = round2(state.iq + round2(randUniform(2.0, 5.0)));
+          state.athletic = round2(state.athletic + round2(randUniform(1.0, 3.0)));
+          addLog("🏀 Practice: Worked on defense (+IQ & +Strength).", "neutral");
+        } else if (option === 3) {
+          state.athletic = round2(state.athletic + round2(randUniform(4.0, 7.0)));
+          addLog("🏀 Practice: Strengthened up in the weight room (+Strength).", "neutral");
+        }
+        if (state.shooting > 99) state.shooting = 99;
+        state.practice_days += 1;
+      } else if (state.sport === "soccer") {
+        if (option === 1) {
+          state.shooting += randInt(3, 7);
+          addLog("⚽ Practice: Target practice (+Shooting).", "neutral");
+        } else if (option === 2) {
+          state.iq = round2(state.iq + round2(randUniform(2.0, 5.0)));
+          state.athletic = round2(state.athletic + round2(randUniform(1.0, 3.0)));
+          addLog("⚽ Practice: Worked on defense (+IQ & +Strength).", "neutral");
+        } else if (option === 3) {
+          state.athletic = round2(state.athletic + round2(randUniform(4.0, 7.0)));
+          addLog("⚽ Practice: Strengthened up (+Strength).", "neutral");
+        } else if (option === 4) {
+          state.speed = round2(state.speed + round2(randUniform(2.5, 5.0)));
+          addLog("⚽ Practice: Sprint & agility drills (+Speed).", "neutral");
+        }
+        if (state.shooting > 99) state.shooting = 99;
+        state.practice_days += 1;
+      } else if (state.sport === "track") {
+        if (option === 1) {
+          state.athletic = round2(state.athletic + round2(randUniform(4.0, 7.0)));
+          addLog("🏃 Practice: Stretched & lifted (+Strength).", "neutral");
+        } else if (option === 2) {
+          state.speed = round2(state.speed + round2(randUniform(3.0, 6.0)));
+          addLog("🏃 Practice: Speed drills (+Speed).", "neutral");
+        }
+        state.practice_days += 1;
+      }
+      renderAll();
+    }
+
+    function playMatchOrMeet() {
+      state.practice_days = 0;
+
+      if (state.seasonType === "youth_bball") {
+        let your_score = 0, opp_score = 0, overtime = 0;
+        if (state.shooting > state.factor1 && state.iq > state.factor2 && state.athletic > state.factor3) {
+          your_score = randInt(30, 70); opp_score = randInt(20, 38);
+        } else if (state.shooting > state.factor1 || state.iq > state.factor2 || state.athletic > state.factor3) {
+          your_score = randInt(30, 53); opp_score = randInt(25, 40);
+        } else if (state.shooting > state.factor1 - 10 && state.iq > state.factor2 - 10.0 && state.athletic > state.factor3 - 10.0) {
+          your_score = randInt(28, 51); opp_score = randInt(26, 46);
+        } else if (state.shooting > state.factor1 - 20 && state.iq > state.factor2 - 20.0 && state.athletic > state.factor3 - 20.0) {
+          your_score = randInt(24, 45); opp_score = randInt(30, 55);
+        } else {
+          your_score = randInt(20, 38); opp_score = randInt(30, 70);
+        }
+        while (your_score === opp_score) {
+          overtime += 1;
+          your_score += randInt(7, 13);
+          opp_score += randInt(7, 13);
+        }
+        if (your_score > opp_score) {
+          state.wins += 1;
+          addLog(`🏀 Game ${state.games + 1}: You won with ${overtime} overtime(s)! Final score: <strong>${your_score}-${opp_score}</strong>`, "good");
+        } else {
+          state.losses += 1;
+          state.iq = round2(state.iq + 2);
+          addLog(`🏀 Game ${state.games + 1}: Tough loss (${your_score}-${opp_score}). You lose, you learn (+2 IQ).`, "bad");
+        }
+        state.games += 1;
+        if (state.games > 5) finishYouthBasketballSeason();
+      } else if (state.seasonType === "hs_bball") {
+        let your_score = 0, opp_score = 0, overtime = 0;
+        if (state.shooting > state.factor1 && state.iq > state.factor2 && state.athletic > state.factor3) {
+          your_score = randInt(50, 100); opp_score = randInt(40, 58);
+        } else if (state.shooting > state.factor1 || state.iq > state.factor2 || state.athletic > state.factor3) {
+          your_score = randInt(60, 93); opp_score = randInt(45, 70);
+        } else if (state.shooting > state.factor1 - 10 && state.iq > state.factor2 - 20.0 && state.athletic > state.factor3 - 20.0) {
+          your_score = randInt(45, 70); opp_score = randInt(45, 70);
+        } else if (state.shooting > state.factor1 - 20 && state.iq > state.factor2 - 40.0 && state.athletic > state.factor3 - 40.0) {
+          your_score = randInt(30, 75); opp_score = randInt(40, 93);
+        } else {
+          your_score = randInt(40, 58); opp_score = randInt(50, 100);
+        }
+        while (your_score === opp_score) {
+          overtime += 1;
+          your_score += randInt(7, 13);
+          opp_score += randInt(7, 13);
+        }
+        if (your_score > opp_score) {
+          state.wins += 1;
+          addLog(`🏀 HS Game ${state.games + 1}: Victory (${your_score}-${opp_score})${overtime > 0 ? ` in ${overtime} OT` : ""}!`, "good");
+        } else {
+          state.losses += 1;
+          state.iq = round2(state.iq + 2);
+          addLog(`🏀 HS Game ${state.games + 1}: Tough loss (${your_score}-${opp_score}). +2 IQ.`, "bad");
+        }
+        state.games += 1;
+        if (state.games >= 25) finishHSBasketballSeason();
+      } else if (state.seasonType === "youth_soccer" || state.seasonType === "hs_soccer") {
+        let your_score = 0, opp_score = 0;
+        if (state.shooting > state.factor1 && state.iq > state.factor2 && state.athletic > state.factor3 && state.speed > state.factor4) {
+          your_score = randInt(3, 7); opp_score = randInt(0, 4);
+        } else if (state.shooting > state.factor1 || state.iq > state.factor2 || (state.athletic > state.factor3 && state.speed > state.factor4)) {
+          your_score = randInt(1, 5); opp_score = randInt(0, 2);
+        } else if (state.shooting > state.factor1 - 10 && state.iq > state.factor2 - 10.0 && state.athletic > state.factor3 - 10.0 && state.speed - 5.0 > state.factor4) {
+          your_score = randInt(0, 3); opp_score = randInt(0, 3);
+        } else if (state.shooting > state.factor1 - 20 && state.iq > state.factor2 - 20.0 && state.athletic > state.factor3 - 20.0 && state.speed - 10.0 > state.factor4) {
+          your_score = randInt(0, 2); opp_score = randInt(1, 5);
+        } else {
+          your_score = randInt(0, 4); opp_score = randInt(3, 7);
+        }
+
+        if (your_score > opp_score) {
+          state.wins += 1;
+          if (your_score >= 3 && opp_score === 0) {
+            addLog(`⚽ Match ${state.games + 1}: <strong>Clean sheet, AMAZING!</strong> Final score: ${your_score}-${opp_score}`, "good");
+          } else {
+            addLog(`⚽ Match ${state.games + 1}: You won, good job! Final score: ${your_score}-${opp_score}`, "good");
+          }
+        } else if (opp_score > your_score) {
+          state.losses += 1;
+          state.iq = round2(state.iq + 2);
+          addLog(`⚽ Match ${state.games + 1}: Tough loss (${your_score}-${opp_score}). You lose, you learn (+2 IQ).`, "bad");
+        } else {
+          state.draws += 1;
+          addLog(`⚽ Match ${state.games + 1}: Drawing (${your_score}-${opp_score}) is better than losing!`, "neutral");
+        }
+        state.games += 1;
+
+        if (state.seasonType === "youth_soccer" && state.games > 5) finishYouthSoccerSeason();
+        if (state.seasonType === "hs_soccer" && state.games >= 25) finishHSSoccerSeason();
+      } else if (state.seasonType === "youth_track") {
+        let rank = 0;
+        if (state.athletic > state.tfactor1 && state.speed > state.tfactor2) rank = randInt(1, 2);
+        else if (state.athletic > state.tfactor1 || state.speed > state.tfactor2) rank = randInt(1, 3);
+        else if (state.athletic > state.tfactor1 - 10.0 && state.speed - 5.0 > state.tfactor2) rank = randInt(2, 5);
+        else if (state.athletic > state.tfactor1 - 20.0 && state.speed - 10.0 > state.tfactor2) rank = randInt(4, 7);
+        else rank = randInt(6, 9);
+
+        state.meets += 1;
+        const pts = 10 - rank;
+        state.score += pts;
+        const suffix = rank === 1 ? "st" : rank === 2 ? "nd" : rank === 3 ? "rd" : "th";
+        addLog(`🏃 Meet ${state.meets}: <strong>${rank}${suffix} Place!</strong> (+${pts} pts)`, rank <= 3 ? "good" : "neutral");
+
+        if (state.meets > 3) finishYouthTrackSeason();
+      } else if (state.seasonType === "hs_track") {
+        let rank = 0;
+        if (state.athletic > state.tfactor1 && state.speed > state.tfactor2) rank = randInt(1, 2);
+        else if (state.athletic > state.tfactor1 || state.speed > state.tfactor2) rank = randInt(1, 3);
+        else if (state.athletic > state.tfactor1 - 10.0 && state.speed - 5.0 > state.tfactor2) rank = randInt(2, 5);
+        else if (state.athletic > state.tfactor1 - 20.0 && state.speed - 10.0 > state.tfactor2) rank = randInt(4, 7);
+        else rank = randInt(6, 9);
+
+        state.meets += 1;
+        if (rank === 1) { state.score += 10; addLog(`🏃 HS Meet ${state.meets}: <strong>1st Place!</strong> You won your event! (+10 pts)`, "good"); }
+        else if (rank === 2) { state.score += 8; addLog(`🏃 HS Meet ${state.meets}: <strong>2nd Place!</strong> Runner-up finish! (+8 pts)`, "good"); }
+        else if (rank === 3) { state.score += 6; addLog(`🏃 HS Meet ${state.meets}: <strong>3rd Place!</strong> Podium finish! (+6 pts)`, "good"); }
+        else { state.score += 3; addLog(`🏃 HS Meet ${state.meets}: ${rank}th Place! Keep training hard! (+3 pts)`, "neutral"); }
+
+        if (state.meets >= 25) finishHSTrackSeason();
+      }
+
+      renderAll();
+    }
+
+    // Fast-Sim Remaining Season (great UX convenience while using exact formulas)
+    function simRemainingSeason() {
+      const maxPractices = state.seasonType === "youth_bball" ? 3 : state.seasonType === "hs_bball" ? 6 : 4;
+      const defaultOpt = state.sport === "track" ? 2 : 1;
+      while (state.seasonActive) {
+        if (state.practice_days < maxPractices) {
+          doPractice(defaultOpt);
+        } else {
+          playMatchOrMeet();
+        }
+      }
+    }
+
+    function finishYouthBasketballSeason() {
+      let rank = 6;
+      if (state.wins === 6) rank = 1;
+      else if (state.wins === 5) rank = randInt(1, 2);
+      else if (state.wins === 4) rank = randInt(2, 3);
+      else if (state.wins === 3) rank = randInt(3, 4);
+      else if (state.wins === 2) rank = randInt(4, 5);
+      else if (state.wins === 1) rank = randInt(5, 6);
+
+      let msg = `Season Record: <strong>${state.wins}-${state.losses}</strong>. `;
+      if (rank === 1) {
+        msg += "🏆 You are #1 and you won the championship!";
+        showToast("CHAMPION!", "You won the Youth Basketball Championship!", "gold");
+      } else if (rank > 1 && rank < 5) {
+        msg += "You made it to the playoffs but didn't win.";
+      } else {
+        msg += "You didn't qualify for the playoffs, but you are still growing!";
+      }
+      addLog(msg, rank === 1 ? "gold" : "info");
+
+      state.factor1 += 5;
+      if (state.factor1 > 95) state.factor1 = 95;
+      state.factor2 = round2(state.factor2 + round2(randUniform(20, 30)));
+      state.factor3 = round2(state.factor3 + round2(randUniform(20, 30)));
+
+      advanceAthleteAge();
+    }
+
+    function finishHSBasketballSeason() {
+      let rank = 100;
+      if (state.wins >= 23) rank = 1;
+      else if (state.wins >= 20) rank = randInt(1, 5);
+      else if (state.wins >= 18) rank = randInt(4, 10);
+      else if (state.wins >= 15) rank = randInt(8, 30);
+      else if (state.wins >= 12) rank = randInt(25, 50);
+      else if (state.wins >= 5) rank = randInt(45, 90);
+      else rank = randInt(91, 100);
+
+      let msg = `HS Record (${state.team}): <strong>${state.wins}-${state.losses}</strong> (#${rank} of 100 state teams). `;
+      if (rank === 1) {
+        msg += "🏆 You are #1 and you won the STATE championship!";
+        showToast("STATE CHAMPION!", "You won the High School State Basketball Title!", "gold");
+      } else if (rank === 2) msg += "🥈 You are a STATE championship FINALIST!";
+      else if (rank === 3 || rank === 4) msg += "🥉 You are a STATE championship SEMIFINALIST!";
+      else if (rank <= 32) msg += "You made it to the playoffs but didn't win.";
+      else msg += "You didn't qualify for the playoffs, but you are still growing!";
+
+      addLog(msg, rank <= 4 ? "gold" : "info");
+      advanceAthleteAge();
+    }
+
+    function finishYouthSoccerSeason() {
+      let rank = 6;
+      const { wins, losses, draws } = state;
+      if (wins === 6 || (wins === 5 && draws === 1)) rank = 1;
+      else if (wins === 5 || (wins === 4 && losses === 1 && draws === 1) || (wins === 4 && losses === 0 && draws === 2)) rank = randInt(1, 2);
+      else if (wins === 4 || (wins === 3 && losses === 1 && draws === 2) || (wins === 3 && losses === 0 && draws === 3)) rank = randInt(2, 3);
+      else if (wins === 3 || (wins === 2 && losses === 1 && draws === 3) || (wins === 2 && losses === 0 && draws === 3)) rank = randInt(3, 4);
+      else if (wins === 2 || (wins === 1 && losses === 1 && draws === 4) || (wins === 1 && losses === 0 && draws === 5)) rank = randInt(4, 5);
+      else if (wins === 1) rank = randInt(5, 6);
+
+      let msg = `Soccer Record: <strong>${wins}-${losses}-${draws}</strong>. `;
+      if (rank === 1) {
+        msg += "🏆 You are #1 and you won the championship!";
+        showToast("CHAMPION!", "You won the Youth Soccer Championship!", "gold");
+      } else if (rank > 1 && rank < 5) msg += "You made it to the playoffs but didn't win.";
+      else msg += "You didn't qualify for the playoffs, but you are still growing!";
+
+      addLog(msg, rank === 1 ? "gold" : "info");
+      state.factor1 += 5;
+      if (state.factor1 > 95) state.factor1 = 95;
+      state.factor2 = round2(state.factor2 + round2(randUniform(10, 20)));
+      state.factor3 = round2(state.factor3 + round2(randUniform(10, 20)));
+      state.factor4 = round2(state.factor4 + round2(randUniform(3, 5)));
+
+      advanceAthleteAge();
+    }
+
+    function finishHSSoccerSeason() {
+      let rank = 100;
+      const { wins, losses, draws } = state;
+      if (wins >= 23 || (wins === 22 && (draws === 2 || draws === 3))) rank = 1;
+      else if (wins >= 20) rank = randInt(1, 5);
+      else if (wins >= 18) rank = randInt(4, 10);
+      else if (wins >= 15) rank = randInt(8, 30);
+      else if (wins >= 12) rank = randInt(25, 50);
+      else if (wins >= 5) rank = randInt(45, 90);
+      else rank = randInt(91, 100);
+
+      let msg = `HS Soccer Record (${state.team}): <strong>${wins}-${losses}-${draws}</strong> (#${rank} of 100 state teams). `;
+      if (rank === 1) {
+        msg += "🏆 You are #1 and you won the STATE championship!";
+        showToast("STATE CHAMPION!", "High School State Soccer Champions!", "gold");
+      } else if (rank === 2) msg += "🥈 You are a STATE championship FINALIST!";
+      else if (rank === 3 || rank === 4) msg += "🥉 You are a STATE championship SEMIFINALIST!";
+      else if (rank <= 32) msg += "You made it to the playoffs but didn't win.";
+      else msg += "You didn't qualify for the playoffs, but you are still growing!";
+
+      addLog(msg, rank <= 4 ? "gold" : "info");
+      advanceAthleteAge();
+    }
+
+    function finishYouthTrackSeason() {
+      let rank = 45;
+      if (state.score >= 35) rank = 1;
+      else if (state.score >= 30) rank = randInt(1, 3);
+      else if (state.score >= 25) rank = randInt(2, 5);
+      else if (state.score >= 20) rank = randInt(6, 20);
+      else if (state.score >= 15) rank = randInt(18, 30);
+      else if (state.score >= 10) rank = randInt(25, 40);
+      else rank = randInt(35, 45);
+
+      addLog(`🏃 You finished number <strong>#${rank}</strong> out of all 45 runners in your division (Total Score: ${state.score}).`, rank <= 3 ? "gold" : "info");
+      state.tfactor1 = round2(state.tfactor1 + round2(randUniform(10, 20)));
+      state.tfactor2 = round2(state.tfactor2 + round2(randUniform(3, 5)));
+
+      advanceAthleteAge();
+    }
+
+    function finishHSTrackSeason() {
+      let msg = `HS Track Season (${state.team}) concluded with a total score of <strong>${state.score}</strong>! `;
+      if (state.score >= 180) {
+        msg += "🏆 You dominated the state region and won Athlete of the Year!";
+        showToast("ATHLETE OF THE YEAR!", "You dominated High School Track & Field!", "gold");
+      } else if (state.score >= 130) {
+        msg += "🎖️ You qualified for the state championships!";
+      } else {
+        msg += "You had a solid high school track career.";
+      }
+      addLog(msg, state.score >= 130 ? "gold" : "info");
+      state.tfactor1 = round2(state.tfactor1 + round2(randUniform(10, 20)));
+      state.tfactor2 = round2(state.tfactor2 + round2(randUniform(3, 5)));
+
+      advanceAthleteAge();
+    }
+
+    function advanceAthleteAge() {
+      state.seasonActive = false;
+      state.age += 1;
+      if (state.age >= 18) {
+        state.phase = "graduated";
+        addLog(`🎓 You turned 18 and completed your youth & high school athletic career in <strong>${state.sport.toUpperCase()}</strong>!`, "gold");
+      }
+      renderAll();
+    }
+
+    // =========================================================================
+    // PATH 2: SCHOLAR ENGINE
+    // =========================================================================
+    function chooseDepartment(deptName) {
+      state.department = deptName;
+      state.phase = "scholar_loop";
+      const displayDept = deptName.split(" ").map(w => w[0].toUpperCase() + w.slice(1)).join(" ");
+      addLog(`🎓 You chose to major in <strong>${displayDept}</strong>! Time to hit the books.`, "info");
+      renderAll();
+    }
+
+    function stepScholarYear(option = null) {
+      if (state.age < 9) {
+        const gain = round2(randUniform(2.0, 5.0));
+        state.iq = round2(state.iq + gain);
+        addLog(`📖 You learned the basics of reading and math (+${gain} IQ).`, "good");
+      } else if (state.age < 14) {
+        if (option === 1) {
+          const gain = round2(randUniform(4.0, 8.0));
+          state.iq = round2(state.iq + gain);
+          addLog(`📚 You read advanced textbooks! Your mind sharpens (+${gain} IQ).`, "good");
+        } else if (option === 2) {
+          const gain = round2(randUniform(0.05, 0.15));
+          state.gpa = round2(Math.min(4.0, state.gpa + gain));
+          addLog(`📝 You completed practice exams! Test scores improved (GPA now ${state.gpa.toFixed(2)}).`, "good");
+        } else if (option === 3) {
+          const gain = round2(randUniform(1.0, 2.0));
+          state.iq = round2(state.iq + gain);
+          addLog(`☕ You took a break and refreshed your mind (+${gain} IQ).`, "neutral");
+        }
+      } else {
+        // High school finals season (14–17)
+        if (state.iq >= 120) {
+          const gpaGain = round2(randUniform(0.1, 0.3));
+          state.gpa = round2(Math.min(4.0, state.gpa + gpaGain));
+          state.money = round2(state.money + 500);
+          state.exams_passed += 1;
+          addLog(`🏆 High School Finals: You aced your exams with flying colors! (+$500 scholarship bonus, GPA: ${state.gpa.toFixed(2)})`, "gold");
+        } else if (state.iq >= 100) {
+          const gpaGain = round2(randUniform(0.0, 0.1));
+          state.gpa = round2(Math.min(4.0, state.gpa + gpaGain));
+          addLog(`✅ High School Finals: You passed your exams solidly (GPA: ${state.gpa.toFixed(2)}).`, "good");
+        } else {
+          const gpaDrop = round2(randUniform(0.1, 0.3));
+          state.gpa = round2(Math.max(1.0, state.gpa - gpaDrop));
+          addLog(`⚠️ High School Finals: You struggled with the exams and your grades slipped (GPA: ${state.gpa.toFixed(2)}).`, "bad");
+        }
+      }
+
+      state.age += 1;
+      if (state.age >= 18) {
+        state.phase = "graduated";
+        const finalGPA = state.gpa.toFixed(2);
+        let gradMsg = `🎓 You graduated high school with a final GPA of <strong>${finalGPA}</strong>! `;
+        if (state.gpa >= 3.8) {
+          gradMsg += "Valedictorian material! Full-ride university scholarships await you.";
+          showToast("VALEDICTORIAN!", `Graduated with a ${finalGPA} GPA!`, "gold");
+        } else if (state.gpa >= 3.0) {
+          gradMsg += "Solid academic record. Good colleges will want you.";
+        } else {
+          gradMsg += "It was a tough road, but you made it through!";
+        }
+        addLog(gradMsg, state.gpa >= 3.8 ? "gold" : "info");
+      }
+      renderAll();
+    }
+
+    // =========================================================================
+    // PATH 3: BUSINESS ENGINE (Lemonade, 3D Printing + Raging Mama, Food, Tutoring)
+    // =========================================================================
+    function stepLemonadeYear() {
+      if (state.age < 7) {
+        const cash = round2(0.25 * randInt(10, 30));
+        state.money = round2(state.money + cash);
+        state.iq = round2(state.iq + 2);
+        addLog(`🍋 Summer Lemonade Stand ($0.25/cup): Earned <strong>${formatMoney(cash)}</strong> and +2 IQ!`, "good");
+      } else {
+        const cash = round2(0.5 * randInt(20, 100));
+        state.money = round2(state.money + cash);
+        state.iq = round2(state.iq + 2);
+        addLog(`🍋 Summer Lemonade Stand ($0.50/cup): Earned <strong>${formatMoney(cash)}</strong> and +2 IQ!`, "good");
+      }
+      state.age += 1;
+      renderAll();
+    }
+
+    function chooseBusiness(choice) {
+      if (choice === "1") {
+        if (state.money >= 75) {
+          state.money = round2(state.money - 75);
+          state.business = "1";
+          state.businessname = "3D Printing";
+          state.printer3D = true;
+          state.have_business = true;
+          addLog("🖨️ Purchased a Basic 3D Printer for $75! Launched your <strong>3D Printing</strong> business.", "good");
+        } else {
+          addLog("❌ You do not have $75 for a 3D Printer. Pick another business!", "bad");
+          showToast("Insufficient Funds", "You need $75 to start 3D Printing.", "warn");
+        }
+      } else if (choice === "2") {
+        if (state.money >= 30) {
+          state.money = round2(state.money - 30);
+          state.business = "2";
+          state.businessname = "Food";
+          state.food = true;
+          state.have_business = true;
+          addLog("🍔 Paid $30 setup fee! Launched your <strong>Food</strong> restaurant business.", "good");
+        } else {
+          addLog("❌ You do not have $30 for Food setup. Pick another business!", "bad");
+          showToast("Insufficient Funds", "You need $30 to start a Food business.", "warn");
+        }
+      } else if (choice === "3") {
+        state.business = "3";
+        state.businessname = "Tutoring";
+        state.have_business = true;
+        addLog("🧑‍🏫 Launched your <strong>Tutoring Service</strong> ($0 setup)!", "good");
+      }
+      renderAll();
+    }
+
+    function startBusinessYear() {
+      state.businessYearActive = true;
+      state.customersServedThisYear = 0;
+
+      // Check 3D Printing Upgrades & Raging Mama Easter Egg
+      if (state.business === "1") {
+        if (state.money >= 1000 && !state.upgrade3D) {
+          state.pendingUpgradePrompt = true;
+          renderAll();
+          return;
+        }
+        if (state.money >= 10000 && state.age >= 16 && !state.car) {
+          state.pendingCarPrompt = true;
+          state.mamarage = 0;
+          renderAll();
+          return;
+        }
+      } else if (state.business === "2") {
+        if (state.money >= 600 && !state.luxuryFood) {
+          state.pendingUpgradePrompt = true;
+          renderAll();
+          return;
+        }
+      } else if (state.business === "3") {
+        if (state.money >= 200 && !state.tutoring_upgrade) {
+          state.pendingUpgradePrompt = true;
+          renderAll();
+          return;
+        }
+      }
+
+      renderAll();
+    }
+
+    function handleBusinessUpgrade(accept) {
+      state.pendingUpgradePrompt = false;
+      if (accept) {
+        if (state.business === "1") {
+          state.money = round2(state.money - 1000);
+          state.cost = round2(state.cost + 0.10);
+          state.maxVol += 500;
+          state.upgrade3D = true;
+          addLog(`🖨️ Successfully upgraded 3D printer for $1,000! Rate is now <strong>$${state.cost.toFixed(2)}/cm³</strong> (Max ${state.maxVol} cm³).`, "gold");
+        } else if (state.business === "2") {
+          state.money = round2(state.money - 600);
+          state.foodCost = round2(state.foodCost * round1(randUniform(1.5, 2.5)));
+          state.maxOrd += 3;
+          state.luxuryFood = true;
+          addLog(`🍽️ Enhanced menu for $600! Now making <strong>LUXURY FOOD</strong> at <strong>$${state.foodCost.toFixed(2)}/dish</strong>!`, "gold");
+        } else if (state.business === "3") {
+          state.money = round2(state.money - 200);
+          state.tutoring_rate = round2(state.tutoring_rate * round1(randUniform(1.4, 2.0)));
+          state.tutoring_max_students += 2;
+          state.tutoring_upgrade = true;
+          addLog(`🎓 Upgraded for $200! Now running an <strong>Advanced Tutoring Academy</strong> at <strong>$${state.tutoring_rate.toFixed(2)}/hr</strong>!`, "gold");
+        }
+      } else {
+        addLog("Skipped business upgrade for now.", "neutral");
+      }
+
+      // After upgrade decision on 3D Printing, check Raging Mama Easter Egg!
+      if (state.business === "1" && state.money >= 10000 && state.age >= 16 && !state.car) {
+        state.pendingCarPrompt = true;
+        state.mamarage = 0;
+      }
+      renderAll();
+    }
+
+    function handleCarPrompt(buyCar) {
+      if (buyCar) {
+        state.money = round2(state.money - 10000);
+        state.car = true;
+        state.pendingCarPrompt = false;
+        addLog("🚗 Successfully purchased a car for $10,000! Your mom finally calmed down.", "good");
+        showToast("CAR PURCHASED!", "Mama is happy now (-$10,000).", "good");
+      } else {
+        const msg = MAMA_MESSAGES[state.mamarage];
+        addLog(`😡 ${msg}`, "mama");
+        if (state.mamarage < MAMA_MESSAGES.length - 1) {
+          state.mamarage += 1;
+        }
+      }
+      renderAll();
+    }
+
+    function serveOneCustomer() {
+      if (state.business === "1") {
+        const cubicCM = randInt(250, state.maxVol);
+        const total = round2(state.cost * cubicCM);
+        state.money = round2(state.money + total);
+        addLog(`🖨️ Customer order: ${cubicCM} cm³ print → Earned <strong>${formatMoney(total)}</strong>`, "good");
+      } else if (state.business === "2") {
+        const orders = randInt(1, state.maxOrd);
+        const total = round2(state.foodCost * orders);
+        state.money = round2(state.money + total);
+        addLog(`🍔 Customer order: ${orders} specialty dish(es) → Earned <strong>${formatMoney(total)}</strong>`, "good");
+      } else if (state.business === "3") {
+        const students = randInt(1, state.tutoring_max_students);
+        const total = round2(state.tutoring_rate * students);
+        state.money = round2(state.money + total);
+        addLog(`🧑‍🏫 Tutoring session: ${students} hour(s) → Earned <strong>${formatMoney(total)}</strong>`, "good");
+      }
+
+      state.customersServedThisYear += 1;
+      if (state.customersServedThisYear >= state.base) {
+        finishBusinessYear();
+      } else {
+        renderAll();
+      }
+    }
+
+    function serveAllRemainingCustomers() {
+      let batchTotal = 0;
+      let count = 0;
+      while (state.customersServedThisYear < state.base) {
+        if (state.business === "1") {
+          const cubicCM = randInt(250, state.maxVol);
+          const total = round2(state.cost * cubicCM);
+          state.money = round2(state.money + total);
+          batchTotal = round2(batchTotal + total);
+        } else if (state.business === "2") {
+          const orders = randInt(1, state.maxOrd);
+          const total = round2(state.foodCost * orders);
+          state.money = round2(state.money + total);
+          batchTotal = round2(batchTotal + total);
+        } else if (state.business === "3") {
+          const students = randInt(1, state.tutoring_max_students);
+          const total = round2(state.tutoring_rate * students);
+          state.money = round2(state.money + total);
+          batchTotal = round2(batchTotal + total);
+        }
+        state.customersServedThisYear += 1;
+        count += 1;
+      }
+      addLog(`💼 Served all ${count} remaining customers this year and earned <strong>${formatMoney(batchTotal)}</strong>!`, "good");
+      finishBusinessYear();
+    }
+
+    function finishBusinessYear() {
+      if (state.business === "1") {
+        state.base += 10;
+      } else {
+        state.base += 5;
+      }
+      state.businessYearActive = false;
+      state.age += 1;
+      if (state.age >= 18) {
+        state.phase = "graduated";
+        addLog(`🎓 You turned 18 as a teenage entrepreneur with a net worth of <strong>${formatMoney(state.money)}</strong>!`, "gold");
+        showToast("YOUNG TYCOON!", `Finished with ${formatMoney(state.money)}!`, "gold");
+      }
+      renderAll();
+    }
+
+    // =========================================================================
+    // SAVE SLOTS SYSTEM (3 Persistent Slots in localStorage)
+    // =========================================================================
+    function getAllSaves() {
+      try {
+        const raw = localStorage.getItem(SAVE_STORAGE_KEY);
+        if (!raw) return { 1: null, 2: null, 3: null };
+        const parsed = JSON.parse(raw);
+        return {
+          1: parsed[1] || null,
+          2: parsed[2] || null,
+          3: parsed[3] || null
+        };
+      } catch (e) {
+        return { 1: null, 2: null, 3: null };
+      }
+    }
+
+    function saveToSlot(slotNum) {
+      try {
+        const saves = getAllSaves();
+        saves[slotNum] = {
+          savedAt: new Date().toLocaleString([], {
+            month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"
+          }),
+          data: JSON.parse(JSON.stringify(state))
+        };
+        localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(saves));
+        document.getElementById("activeSlotIndicator").textContent = `Saved to Slot ${slotNum}`;
+        showToast(`Saved to Slot ${slotNum}`, `${state.name} (Age ${state.age}) saved!`, "good");
+        renderSaveSlotsModal();
+      } catch (e) {
+        showToast("Save Error", "Could not write to local storage.", "warn");
+      }
+    }
+
+    function loadFromSlot(slotNum) {
+      const saves = getAllSaves();
+      const slot = saves[slotNum];
+      if (!slot || !slot.data) {
+        showToast("Empty Slot", `Slot ${slotNum} has no saved data.`, "warn");
+        return;
+      }
+      state = JSON.parse(JSON.stringify(slot.data));
+      document.getElementById("activeSlotIndicator").textContent = `Loaded Slot ${slotNum}`;
+      toggleSavesModal(false);
+      renderAll();
+      showToast(`Loaded Slot ${slotNum}`, `Welcome back, ${state.name}!`, "info");
+    }
+
+    function deleteSlot(slotNum) {
+      const saves = getAllSaves();
+      saves[slotNum] = null;
+      localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(saves));
+      renderSaveSlotsModal();
+      showToast(`Slot ${slotNum} Cleared`, "Save slot deleted.", "neutral");
+    }
+
+    function toggleSavesModal(open) {
+      const modal = document.getElementById("savesModal");
+      if (open) {
+        renderSaveSlotsModal();
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+      } else {
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+      }
+    }
+
+    function renderSaveSlotsModal() {
+      const container = document.getElementById("saveSlotsContainer");
+      const saves = getAllSaves();
+
+      container.innerHTML = [1, 2, 3].map(num => {
+        const slot = saves[num];
+        if (!slot || !slot.data) {
+          return `
+            <div class="p-4 rounded-xl bg-slate-950/70 border border-slate-800 flex items-center justify-between gap-3">
+              <div>
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Slot ${num} — Empty</div>
+                <div class="text-sm text-slate-400 mt-0.5">No saved life in this slot</div>
+              </div>
+              <button onclick="saveToSlot(${num})" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition active:scale-95">
+                Save Current
+              </button>
+            </div>
+          `;
+        }
+
+        const d = slot.data;
+        const pathLabel = d.path ? d.path.toUpperCase() : "UNDECIDED";
+        return `
+          <div class="p-4 rounded-xl bg-slate-950/90 border border-slate-700/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-indigo-400">Slot ${num}</span>
+                <span class="text-[11px] text-slate-500">• Saved ${slot.savedAt}</span>
+              </div>
+              <div class="text-base font-extrabold text-white mt-0.5">
+                ${d.name} <span class="text-xs font-semibold text-slate-400">(Age ${d.age} • ${pathLabel})</span>
+              </div>
+              <div class="text-xs text-emerald-400 font-semibold mt-0.5">
+                ${formatMoney(d.money)} • IQ: ${formatStat(d.iq)} • STR: ${formatStat(d.athletic)}
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button onclick="loadFromSlot(${num})" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white transition active:scale-95">
+                Load
+              </button>
+              <button onclick="saveToSlot(${num})" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition active:scale-95">
+                Overwrite
+              </button>
+              <button onclick="deleteSlot(${num})" title="Delete Slot" class="px-2.5 py-2 rounded-xl bg-rose-950/60 hover:bg-rose-900/70 border border-rose-800/60 text-xs font-bold text-rose-300 transition active:scale-95">
+                🗑️
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // =========================================================================
+    // UI RENDERING ENGINE
+    // =========================================================================
+    function renderAll() {
+      // Identity Card
+      document.getElementById("charNameDisplay").textContent = state.name;
+      document.getElementById("genderBadge").textContent = state.gender === "male" ? "♂ Male" : "♀ Female";
+      document.getElementById("charAgeDisplay").textContent = state.age;
+
+      let stageLabel = "Newborn";
+      if (state.age >= 18) stageLabel = "Graduated";
+      else if (state.age >= 14) stageLabel = `Grade ${state.age - 5} (HS)`;
+      else if (state.age >= 10) stageLabel = "Middle School";
+      else if (state.age >= 4) stageLabel = "Childhood";
+      else if (state.age >= 2) stageLabel = "Toddler";
+      document.getElementById("charStageDisplay").textContent = stageLabel;
+
+      const rarityBadge = document.getElementById("rarityBadge");
+      const idCard = document.getElementById("identityCard");
+      if (state.rarity) {
+        rarityBadge.textContent = state.rarity;
+        rarityBadge.classList.remove("hidden");
+        if (state.name === "GOAT James") idCard.classList.add("god-glow");
+        else idCard.classList.remove("god-glow");
+      } else {
+        rarityBadge.classList.add("hidden");
+        idCard.classList.remove("god-glow");
+      }
+
+      // Path & Specialty
+      const pathDisplay = document.getElementById("charPathDisplay");
+      const subRow = document.getElementById("subSpecRow");
+      const subLabel = document.getElementById("subSpecLabel");
+      const subVal = document.getElementById("subSpecValue");
+
+      if (!state.path) {
+        pathDisplay.textContent = "Undecided";
+        subRow.classList.add("hidden");
+        subRow.classList.remove("flex");
+      } else {
+        pathDisplay.textContent = state.path.toUpperCase();
+        if (state.path === "athlete" && state.have_sport) {
+          subRow.classList.remove("hidden");
+          subRow.classList.add("flex");
+          subLabel.textContent = "Sport & Team";
+          subVal.textContent = state.team ? `${state.sport.toUpperCase()} (${state.team})` : state.sport.toUpperCase();
+        } else if (state.path === "scholar" && state.department) {
+          subRow.classList.remove("hidden");
+          subRow.classList.add("flex");
+          subLabel.textContent = "Department";
+          subVal.textContent = state.department.toUpperCase();
+        } else if (state.path === "business" && state.have_business) {
+          subRow.classList.remove("hidden");
+          subRow.classList.add("flex");
+          subLabel.textContent = "Enterprise";
+          subVal.textContent = state.businessname;
+        } else {
+          subRow.classList.add("hidden");
+          subRow.classList.remove("flex");
+        }
+      }
+
+      // Stats HUD
+      document.getElementById("moneyDisplay").textContent = formatMoney(state.money);
+      document.getElementById("statAthletic").textContent = formatStat(state.athletic);
+      document.getElementById("statIQ").textContent = formatStat(state.iq);
+      document.getElementById("statShooting").textContent = formatStat(state.shooting);
+      document.getElementById("statSpeed").textContent = formatStat(state.speed);
+      document.getElementById("statGPA").textContent = state.gpa.toFixed(2);
+      document.getElementById("statEnergyText").textContent = `${Math.round(state.energy)}%`;
+      document.getElementById("statEnergyBar").style.width = `${Math.min(100, Math.max(0, state.energy))}%`;
+
+      // Toggle GPA vs Sports cards cleanly
+      const cardGPA = document.getElementById("cardGPA");
+      const cardShooting = document.getElementById("cardShooting");
+      const cardSpeed = document.getElementById("cardSpeed");
+      if (state.path === "scholar") {
+        cardGPA.classList.remove("hidden");
+        cardShooting.classList.add("hidden");
+        cardSpeed.classList.add("hidden");
+      } else {
+        cardGPA.classList.add("hidden");
+        cardShooting.classList.remove("hidden");
+        cardSpeed.classList.remove("hidden");
+      }
+
+      renderStage();
+      renderLogs();
+    }
+
+    function renderStage() {
+      const iconEl = document.getElementById("stageIcon");
+      const titleEl = document.getElementById("stageTitle");
+      const badgeEl = document.getElementById("seasonStatusBadge");
+      const promptEl = document.getElementById("stagePrompt");
+      const actionsEl = document.getElementById("stageActions");
+
+      badgeEl.classList.add("hidden");
+      actionsEl.innerHTML = "";
+
+      // PHASE 1: CHOOSE PATH
+      if (state.phase === "choose_path") {
+        iconEl.textContent = "🧭";
+        titleEl.textContent = "Choose Your Life Path";
+        promptEl.innerHTML = `Welcome, <strong>${state.name}</strong>! Every choice shapes your destiny. Which path will you pursue?`;
+        actionsEl.innerHTML = `
+          <button onclick="selectPath('athlete')" class="p-4 rounded-xl bg-slate-800 hover:bg-indigo-600/25 border border-slate-700 hover:border-indigo-500 text-left transition active:scale-95">
+            <div class="text-base font-extrabold text-white">🏅 1. Athlete</div>
+            <div class="text-xs text-slate-400 mt-1">Compete in Basketball, Soccer, or Track from youth leagues to High School Varsity!</div>
+          </button>
+          <button onclick="selectPath('scholar')" class="p-4 rounded-xl bg-slate-800 hover:bg-sky-600/25 border border-slate-700 hover:border-sky-500 text-left transition active:scale-95">
+            <div class="text-base font-extrabold text-white">📚 2. Scholar</div>
+            <div class="text-xs text-slate-400 mt-1">Pick a department, boost IQ &amp; GPA, and graduate Valedictorian!</div>
+          </button>
+          <button onclick="selectPath('business')" class="p-4 rounded-xl bg-slate-800 hover:bg-emerald-600/25 border border-slate-700 hover:border-emerald-500 text-left transition active:scale-95 sm:col-span-2">
+            <div class="text-base font-extrabold text-white">💼 3. Business</div>
+            <div class="text-xs text-slate-400 mt-1">Start with a lemonade stand and scale into 3D Printing, Luxury Food, or Tutoring!</div>
+          </button>
+        `;
+        return;
+      }
+
+      // PHASE 2: ATHLETE LOOP
+      if (state.phase === "athlete_loop") {
+        if (state.age < 4) {
+          iconEl.textContent = "🧸";
+          titleEl.textContent = `Toddler Years (Age ${state.age})`;
+          promptEl.textContent = "You are a toddler. You are still learning to walk, run, and balance.";
+          actionsEl.innerHTML = `
+            <button onclick="state.age += 1; renderAll();" class="p-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-bold text-white transition active:scale-95 sm:col-span-2">
+              Continue to Age ${state.age + 1} →
+            </button>
+          `;
+          return;
+        }
+
+        if (state.age < 14 && !state.have_sport) {
+          iconEl.textContent = "🏟️";
+          titleEl.textContent = "Choose Your Sport";
+          promptEl.textContent = "You're old enough to join a youth sports league! Which sport will you dedicate yourself to?";
+          actionsEl.innerHTML = `
+            <button onclick="chooseSport('basketball')" class="p-4 rounded-xl bg-slate-800 hover:bg-orange-500/20 border border-slate-700 hover:border-orange-500 text-left transition active:scale-95">
+              <div class="font-extrabold text-white">🏀 Basketball</div>
+              <div class="text-xs text-slate-400 mt-1">Train Shooting, IQ &amp; Strength. Frosh, JV &amp; Varsity in HS.</div>
+            </button>
+            <button onclick="chooseSport('soccer')" class="p-4 rounded-xl bg-slate-800 hover:bg-emerald-500/20 border border-slate-700 hover:border-emerald-500 text-left transition active:scale-95">
+              <div class="font-extrabold text-white">⚽ Soccer</div>
+              <div class="text-xs text-slate-400 mt-1">Train Shooting, IQ, Strength &amp; Speed. Clean sheets &amp; State playoffs.</div>
+            </button>
+            <button onclick="chooseSport('track')" class="p-4 rounded-xl bg-slate-800 hover:bg-purple-500/20 border border-slate-700 hover:border-purple-500 text-left transition active:scale-95 sm:col-span-2">
+              <div class="font-extrabold text-white">🏃 Track &amp; Field</div>
+              <div class="text-xs text-slate-400 mt-1">Train Strength &amp; Speed. Compete on JV or Varsity in High School!</div>
+            </button>
+          `;
+          return;
+        }
+
+        if (!state.seasonActive) {
+          const isHS = state.age >= 14;
+          iconEl.textContent = state.sport === "basketball" ? "🏀" : state.sport === "soccer" ? "⚽" : "🏃";
+          titleEl.textContent = isHS ? `High School ${state.sport.toUpperCase()} (Grade ${state.age - 5})` : `Youth ${state.sport.toUpperCase()} Season (Age ${state.age})`;
+          promptEl.textContent = isHS
+            ? `Tryouts and season prep are starting for your high school ${state.sport} season!`
+            : `A new ${state.sport} season is ready to tip off!`;
+          actionsEl.innerHTML = `
+            <button onclick="initAthleteSeason()" class="p-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-bold text-white transition active:scale-95 sm:col-span-2">
+              Start Age ${state.age} Season →
+            </button>
+          `;
+          return;
+        }
+
+        // Active Season Loop (Practice vs Match/Meet)
+        const maxPractices = state.seasonType === "youth_bball" ? 3 : state.seasonType === "hs_bball" ? 6 : 4;
+        const totalEvents = state.seasonType.startsWith("hs_") ? 25 : state.sport === "track" ? 4 : 6;
+        const currentEvent = state.sport === "track" ? state.meets : state.games;
+
+        badgeEl.classList.remove("hidden");
+        if (state.sport === "basketball") {
+          badgeEl.textContent = `Record: ${state.wins}-${state.losses} (Game ${currentEvent}/${totalEvents})`;
+        } else if (state.sport === "soccer") {
+          badgeEl.textContent = `Record: ${state.wins}-${state.losses}-${state.draws} (Match ${currentEvent}/${totalEvents})`;
+        } else {
+          badgeEl.textContent = `Meet Score: ${state.score} pts (Meet ${currentEvent}/${totalEvents})`;
+        }
+
+        if (state.practice_days < maxPractices) {
+          iconEl.textContent = "🏋️";
+          titleEl.textContent = `Practice Day ${state.practice_days + 1} of ${maxPractices}`;
+          promptEl.textContent = `You are at ${state.sport} practice. How will you train today?`;
+
+          if (state.sport === "basketball") {
+            actionsEl.innerHTML = `
+              <button onclick="doPractice(1)" class="p-3.5 rounded-xl bg-slate-800 hover:bg-amber-500/20 border border-slate-700 hover:border-amber-500 text-left transition active:scale-95">
+                <div class="font-bold text-white">🎯 Work on Shooting (1)</div>
+                <div class="text-xs text-slate-400">+3 to +7 Shooting</div>
+              </button>
+              <button onclick="doPractice(2)" class="p-3.5 rounded-xl bg-slate-800 hover:bg-sky-500/20 border border-slate-700 hover:border-sky-500 text-left transition active:scale-95">
+                <div class="font-bold text-white">🛡️ Work on Defense (2)</div>
+                <div class="text-xs text-slate-400">+2..5 IQ &amp; +1..3 Strength</div>
+              </button>
+              <button onclick="doPractice(3)" class="p-3.5 rounded-xl bg-slate-800 hover:bg-emerald-500/20 border border-slate-700 hover:border-emerald-500 text-left transition active:scale-95">
+                <div class="font-bold text-white">💪 Strengthen Up (3)</div>
+                <div class="text-xs text-slate-400">+4..7 Massive Strength</div>
+              </button>
+              <button onclick="simRemainingSeason()" class="p-3.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-left transition active:scale-95">
+                <div class="font-bold text-indigo-300">⏩ Sim Rest of Season</div>
+                <div class="text-xs text-slate-400">Auto-practice &amp; play remaining games</div>
+              </button>
+            `;
+          } else if (state.sport === "soccer") {
+            actionsEl.innerHTML = `
+              <button onclick="doPractice(1)" class="p-3.5 rounded-xl bg-slate-800 hover:bg-amber-500/20 border border-slate-700 hover:border-amber-500 text-left transition active:scale-95">
+                <div class="font-bold text-white">🎯 Target Practice (1)</div>
+                <div class="text-xs text-slate-400">+3 to +7 Shooting</div>
+              </button>
+              <button onclick="doPractice(2)" class="p-3.5 rounded-xl bg-slate-800 hover:bg-sky-500/20 border border-slate-700 hover:border-sky-500 text-left transition active:scale-95">
+                <div class="font-bold text-white">🛡️ Work on Defense (2)</div>
+                <div class="text-xs text-slate-400">+2..5 IQ &amp; +1..3 Strength</div>
+              </button>
+              <button onclick="doPractice(3)" class="p-3.5 rounded-xl bg-slate-800 hover:bg-emerald-500/20 border border-slate-700 hover:border-emerald-500 text-left transition active:scale-95">
+                <div class="font-bold text-white">💪 Strengthen Up (3)</div>
+                <div class="text-xs text-slate-400">+4..7 Massive Strength</div>
+              </button>
+              <button onclick="doPractice(4)" class="p-3.5 rounded-xl bg-slate-800 hover:bg-purple-500/20 border border-slate-700 hover:border-purple-500 text-left transition active:scale-95">
+                <div class="font-bold text-white">⚡ Speed Up (4)</div>
+                <div class="text-xs text-slate-400">+2.5..5.0 Speed Boost</div>
+              </button>
+              <button onclick="simRemainingSeason()" class="p-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-center transition active:scale-95 sm:col-span-2">
+                <span class="text-xs font-bold text-indigo-300">⏩ Sim Rest of Season</span>
+              </button>
+            `;
+          } else if (state.sport === "track") {
+            actionsEl.innerHTML = `
+              <button onclick="doPractice(1)" class="p-3.5 rounded-xl bg-slate-800 hover:bg-emerald-500/20 border border-slate-700 hover:border-emerald-500 text-left transition active:scale-95">
+                <div class="font-bold text-white">💪 Stretch (1)</div>
+                <div class="text-xs text-slate-400">+4..7 Strength</div>
+              </button>
+              <button onclick="doPractice(2)" class="p-3.5 rounded-xl bg-slate-800 hover:bg-purple-500/20 border border-slate-700 hover:border-purple-500 text-left transition active:scale-95">
+                <div class="font-bold text-white">⚡ Speed Up (2)</div>
+                <div class="text-xs text-slate-400">+3..6 Speed</div>
+              </button>
+              <button onclick="simRemainingSeason()" class="p-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-center transition active:scale-95 sm:col-span-2">
+                <span class="text-xs font-bold text-indigo-300">⏩ Sim Rest of Season</span>
+              </button>
+            `;
+          }
+        } else {
+          iconEl.textContent = "🔥";
+          titleEl.textContent = state.sport === "track" ? "Track Meet Day!" : "Game Day!";
+          promptEl.textContent = state.sport === "track"
+            ? "You are officially at a track meet! Step onto the starting blocks."
+            : `You are officially playing a ${state.sport} game!`;
+          actionsEl.innerHTML = `
+            <button onclick="playMatchOrMeet()" class="p-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-extrabold text-white transition active:scale-95">
+              ${state.sport === "track" ? "🏃 Run Event!" : "🏆 Play Game!"}
+            </button>
+            <button onclick="simRemainingSeason()" class="p-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 font-semibold text-indigo-300 transition active:scale-95">
+              ⏩ Sim Rest of Season
+            </button>
+          `;
+        }
+        return;
+      }
+
+      // PHASE 3: SCHOLAR PATH
+      if (state.phase === "scholar_choose_dept") {
+        iconEl.textContent = "🏛️";
+        titleEl.textContent = "Choose Your Department of Study";
+        promptEl.textContent = "Select the academic department you will specialize in throughout school:";
+        actionsEl.innerHTML = `
+          <button onclick="chooseDepartment('computer science')" class="p-4 rounded-xl bg-slate-800 hover:bg-indigo-500/20 border border-slate-700 hover:border-indigo-500 text-left transition active:scale-95">
+            <div class="font-extrabold text-white">💻 Computer Science</div>
+            <div class="text-xs text-slate-400 mt-1">Algorithms, software engineering, and systems.</div>
+          </button>
+          <button onclick="chooseDepartment('medicine')" class="p-4 rounded-xl bg-slate-800 hover:bg-rose-500/20 border border-slate-700 hover:border-rose-500 text-left transition active:scale-95">
+            <div class="font-extrabold text-white">🩺 Medicine</div>
+            <div class="text-xs text-slate-400 mt-1">Anatomy, clinical diagnostics, and pre-med rigor.</div>
+          </button>
+          <button onclick="chooseDepartment('sciences')" class="p-4 rounded-xl bg-slate-800 hover:bg-emerald-500/20 border border-slate-700 hover:border-emerald-500 text-left transition active:scale-95">
+            <div class="font-extrabold text-white">🔬 Sciences</div>
+            <div class="text-xs text-slate-400 mt-1">Physics, Biology, Chemistry, Geology, etc.</div>
+          </button>
+          <button onclick="chooseDepartment('liberal arts')" class="p-4 rounded-xl bg-slate-800 hover:bg-amber-500/20 border border-slate-700 hover:border-amber-500 text-left transition active:scale-95">
+            <div class="font-extrabold text-white">📜 Liberal Arts</div>
+            <div class="text-xs text-slate-400 mt-1">Philosophy, history, literature, and humanities.</div>
+          </button>
+        `;
+        return;
+      }
+
+      if (state.phase === "scholar_loop") {
+        if (state.age < 9) {
+          iconEl.textContent = "✏️";
+          titleEl.textContent = `Early Elementary (Age ${state.age})`;
+          promptEl.textContent = "You are a young child learning the basics of reading and math.";
+          actionsEl.innerHTML = `
+            <button onclick="stepScholarYear()" class="p-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-bold text-white transition active:scale-95 sm:col-span-2">
+              Continue Learning (+IQ) →
+            </button>
+          `;
+        } else if (state.age < 14) {
+          iconEl.textContent = "📖";
+          titleEl.textContent = `Middle School Studies (Age ${state.age})`;
+          promptEl.textContent = "You are in middle school. How will you spend your study time this year?";
+          actionsEl.innerHTML = `
+            <button onclick="stepScholarYear(1)" class="p-3.5 rounded-xl bg-slate-800 hover:bg-sky-500/20 border border-slate-700 hover:border-sky-500 text-left transition active:scale-95">
+              <div class="font-bold text-white">📚 Read Advanced Textbooks (1)</div>
+              <div class="text-xs text-slate-400">Significant IQ boost (+4..8 IQ)</div>
+            </button>
+            <button onclick="stepScholarYear(2)" class="p-3.5 rounded-xl bg-slate-800 hover:bg-emerald-500/20 border border-slate-700 hover:border-emerald-500 text-left transition active:scale-95">
+              <div class="font-bold text-white">📝 Do Practice Exams (2)</div>
+              <div class="text-xs text-slate-400">GPA boost (+0.05..0.15 GPA, max 4.0)</div>
+            </button>
+            <button onclick="stepScholarYear(3)" class="p-3.5 rounded-xl bg-slate-800 hover:bg-amber-500/20 border border-slate-700 hover:border-amber-500 text-left transition active:scale-95 sm:col-span-2">
+              <div class="font-bold text-white">☕ Take a Break &amp; Relax (3)</div>
+              <div class="text-xs text-slate-400">Refresh your mind (+1..2 IQ)</div>
+            </button>
+          `;
+        } else {
+          iconEl.textContent = "🎓";
+          titleEl.textContent = `High School Finals Season (Grade ${state.age - 5})`;
+          promptEl.textContent = "Finals week has arrived! Your exam performance scales with your IQ (120+ earns $500 scholarship bonuses).";
+          actionsEl.innerHTML = `
+            <button onclick="stepScholarYear()" class="p-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-extrabold text-white transition active:scale-95 sm:col-span-2">
+              📝 Take High School Final Exams →
+            </button>
+          `;
+        }
+        return;
+      }
+
+      // PHASE 4: BUSINESS PATH
+      if (state.phase === "business_loop") {
+        if (state.age < 4) {
+          iconEl.textContent = "🧸";
+          titleEl.textContent = `Toddler Years (Age ${state.age})`;
+          promptEl.textContent = "You are a toddler. You are still learning.";
+          actionsEl.innerHTML = `
+            <button onclick="state.age += 1; renderAll();" class="p-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-bold text-white transition active:scale-95 sm:col-span-2">
+              Continue to Age ${state.age + 1} →
+            </button>
+          `;
+          return;
+        }
+
+        if (state.age < 10) {
+          const price = state.age < 7 ? "$0.25" : "$0.50";
+          iconEl.textContent = "🍋";
+          titleEl.textContent = `Summer Lemonade Stand (Age ${state.age})`;
+          promptEl.textContent = `Every summer, you set up a lemonade stand selling cups for ${price} to build startup capital.`;
+          actionsEl.innerHTML = `
+            <button onclick="stepLemonadeYear()" class="p-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold transition active:scale-95 sm:col-span-2">
+              🍋 Open Lemonade Stand for Summer →
+            </button>
+          `;
+          return;
+        }
+
+        if (!state.have_business) {
+          iconEl.textContent = "🚀";
+          titleEl.textContent = "Launch Your Enterprise";
+          promptEl.textContent = `Until you go to college, you'll need a bigger business to run. You currently have ${formatMoney(state.money)}.`;
+          actionsEl.innerHTML = `
+            <button onclick="chooseBusiness('1')" class="p-4 rounded-xl bg-slate-800 hover:bg-indigo-500/20 border border-slate-700 hover:border-indigo-500 text-left transition active:scale-95">
+              <div class="font-extrabold text-white">🖨️ 3D Printing ($75 Setup)</div>
+              <div class="text-xs text-slate-400 mt-1">Charge per cm³. Highest scaling potential!</div>
+            </button>
+            <button onclick="chooseBusiness('2')" class="p-4 rounded-xl bg-slate-800 hover:bg-amber-500/20 border border-slate-700 hover:border-amber-500 text-left transition active:scale-95">
+              <div class="font-extrabold text-white">🍔 Food Restaurant ($30 Setup)</div>
+              <div class="text-xs text-slate-400 mt-1">Sell specialty dishes &amp; unlock Luxury Food.</div>
+            </button>
+            <button onclick="chooseBusiness('3')" class="p-4 rounded-xl bg-slate-800 hover:bg-emerald-500/20 border border-slate-700 hover:border-emerald-500 text-left transition active:scale-95 sm:col-span-2">
+              <div class="font-extrabold text-white">🧑‍🏫 Tutoring Service (Free Setup)</div>
+              <div class="text-xs text-slate-400 mt-1">$15/hr tutoring sessions &amp; Tutoring Academy upgrade.</div>
+            </button>
+          `;
+          return;
+        }
+
+        // Upgrade Prompt Modal-in-Stage
+        if (state.pendingUpgradePrompt) {
+          iconEl.textContent = "⬆️";
+          titleEl.textContent = "Business Expansion Available!";
+          if (state.business === "1") {
+            promptEl.textContent = "Would you like to upgrade your 3D printer for $1,000? This will increase your max cubic cm (+500) and increase your price (+$0.10/cm³).";
+          } else if (state.business === "2") {
+            promptEl.textContent = "Would you like to enhance your food for $600? This will increase the amount of orders (+3) and cost of the food (Luxury Food!).";
+          } else {
+            promptEl.textContent = "Would you like to upgrade your tutoring service for $200? This will hire assistant tutors and increase your hourly rate and student capacity.";
+          }
+          actionsEl.innerHTML = `
+            <button onclick="handleBusinessUpgrade(true)" class="p-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-extrabold text-white transition active:scale-95">
+              ✅ Yes, Upgrade Now!
+            </button>
+            <button onclick="handleBusinessUpgrade(false)" class="p-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 font-semibold text-slate-300 transition active:scale-95">
+              ❌ Not Right Now
+            </button>
+          `;
+          return;
+        }
+
+        // Exclusive 3D Printing Raging Mama Car Prompt
+        if (state.pendingCarPrompt) {
+          iconEl.textContent = "🚗";
+          titleEl.textContent = "Your Mom Wants You to Buy a Car!";
+          promptEl.innerHTML = `Your mom wants you to drive and you can afford a car (<strong>$10,000</strong>).<br><span class="text-xs text-rose-400 font-semibold mt-1 inline-block">Warning: Saying no might make Mama rage...</span>`;
+          actionsEl.innerHTML = `
+            <button onclick="handleCarPrompt(true)" class="p-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-extrabold text-white transition active:scale-95">
+              🚗 Buy Car ($10,000)
+            </button>
+            <button onclick="handleCarPrompt(false)" class="p-3.5 rounded-xl bg-rose-900/70 hover:bg-rose-800 border border-rose-600 font-bold text-rose-100 transition active:scale-95">
+              🙅 Refuse Mama
+            </button>
+          `;
+          return;
+        }
+
+        if (!state.businessYearActive) {
+          iconEl.textContent = state.business === "1" ? "🖨️" : state.business === "2" ? "🍔" : "🧑‍🏫";
+          titleEl.textContent = `${state.businessname} Business (Age ${state.age})`;
+          const rateInfo = state.business === "1"
+            ? `$${state.cost.toFixed(2)} per cubic centimeter`
+            : state.business === "2"
+              ? `$${state.foodCost.toFixed(2)} per dish`
+              : `$${state.tutoring_rate.toFixed(2)} per hour`;
+          promptEl.textContent = `You run a ${state.businessname} business charging ${rateInfo}. Ready to open for this year's ${state.base} customers?`;
+          actionsEl.innerHTML = `
+            <button onclick="startBusinessYear()" class="p-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-bold text-white transition active:scale-95 sm:col-span-2">
+              Open for Business (Age ${state.age}) →
+            </button>
+          `;
+          return;
+        }
+
+        // Serving Customers Loop
+        badgeEl.classList.remove("hidden");
+        badgeEl.textContent = `Customers: ${state.customersServedThisYear} / ${state.base}`;
+        iconEl.textContent = "💵";
+        titleEl.textContent = `Serving Customers — ${state.businessname}`;
+        promptEl.textContent = `A customer is ready at the counter! Serve them one-by-one or batch-serve all remaining customers for Age ${state.age}.`;
+        actionsEl.innerHTML = `
+          <button onclick="serveOneCustomer()" class="p-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-extrabold text-white transition active:scale-95">
+            💵 Serve Next Customer
+          </button>
+          <button onclick="serveAllRemainingCustomers()" class="p-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 font-semibold text-indigo-300 transition active:scale-95">
+            ⏩ Serve All (${state.base - state.customersServedThisYear} left)
+          </button>
+        `;
+        return;
+      }
+
+      // PHASE 5: GRADUATED / END OF YOUTH RUN
+      if (state.phase === "graduated") {
+        iconEl.textContent = "🎉";
+        titleEl.textContent = `Age 18 Milestone Reached — ${state.name}`;
+        promptEl.innerHTML = `
+          You completed your childhood and high school journey!
+          <div class="mt-3 p-3 rounded-xl bg-slate-950/80 border border-slate-800 text-xs space-y-1">
+            <div><strong>Path:</strong> ${state.path.toUpperCase()}</div>
+            <div><strong>Final Net Worth:</strong> ${formatMoney(state.money)}</div>
+            <div><strong>IQ:</strong> ${formatStat(state.iq)} • <strong>Strength:</strong> ${formatStat(state.athletic)}</div>
+            ${state.path === "scholar" ? `<div><strong>Final GPA:</strong> ${state.gpa.toFixed(2)} (${state.department.toUpperCase()})</div>` : ""}
+            ${state.path === "athlete" ? `<div><strong>Sport:</strong> ${state.sport.toUpperCase()} ${state.team ? `(${state.team})` : ""}</div>` : ""}
+            ${state.path === "business" ? `<div><strong>Enterprise:</strong> ${state.businessname} ${state.car ? "• 🚗 Owns Car" : ""}</div>` : ""}
+          </div>
+        `;
+        actionsEl.innerHTML = `
+          <button onclick="startNewLife(false)" class="p-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-extrabold text-white transition active:scale-95">
+            🎲 Start a Brand New Life
+          </button>
+          <button onclick="startNewLife(true)" class="p-3.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 font-bold text-amber-300 transition active:scale-95">
+            🌟 Roll Rare / Easter Egg Life
+          </button>
+        `;
+      }
+    }
+
+    // Boot first life on load
+    window.addEventListener("DOMContentLoaded", () => {
+      startNewLife(false);
+    });
+  </script>
+</body>
+</html>
