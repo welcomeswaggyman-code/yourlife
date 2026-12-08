@@ -534,7 +534,11 @@
       let first_name = randomChoice(FIRST_POOL);
       let last_name = randomChoice(LAST_POOL);
 
-      if ((first_name === "GOAT" && last_name !== "James") || first_name === "filler") {
+      if (
+        (first_name === "GOAT" && last_name !== "James") ||
+        (first_name === "LEGEND" && last_name !== "Yu") ||
+        first_name === "filler"
+      ) {
         first_name = randomChoice(CLEAN_FIRST);
       }
 
