@@ -95,7 +95,7 @@
           <span>💾</span>
           <span>Save Slots (3)</span>
         </button>
-        <button onclick="startNewLife()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 shadow-md shadow-indigo-600/25">
+        <button onclick="handleNewLifeClick()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 shadow-md shadow-indigo-600/25">
           <span>🎲</span>
           <span>New Life</span>
         </button>
@@ -184,7 +184,7 @@
           <div id="cardGPA" class="hidden p-3 rounded-xl bg-slate-950/70 border border-slate-800/90 col-span-2">
             <div class="flex items-center justify-between text-xs text-slate-400">
               <span>🎓 Academic GPA</span>
-              <span class="text-[11px] text-slate-500">Max 4.00</span>
+              <span id="statGPAMax" class="text-[11px] text-slate-500">Max 4.00</span>
             </div>
             <div id="statGPA" class="text-lg font-extrabold text-emerald-400 mt-1">4.00</div>
           </div>
@@ -260,6 +260,28 @@
     </section>
   </main>
 
+  <!-- Rare Name New Life Confirmation Modal -->
+  <div id="confirmNewLifeModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+    <div class="bg-slate-900 border border-amber-500/50 rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl animate-pop">
+      <div class="flex items-center gap-3 pb-3 border-b border-slate-800">
+        <span class="text-2xl">🌟</span>
+        <h3 class="text-lg font-extrabold text-amber-300">Rare Name Warning</h3>
+      </div>
+      <div class="mt-4 text-sm text-slate-200 leading-relaxed">
+        Are you sure you want to start a new life? You rolled a rare name!
+        <div id="rareNamePreview" class="mt-2.5 p-2.5 rounded-xl bg-amber-950/40 border border-amber-500/30 text-xs text-amber-200 font-semibold"></div>
+      </div>
+      <div class="mt-5 pt-3 border-t border-slate-800 flex items-center justify-end gap-2.5">
+        <button onclick="toggleConfirmNewLifeModal(false)" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 transition">
+          Keep Rare Name
+        </button>
+        <button onclick="confirmAndStartNewLife()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white transition active:scale-95">
+          Yes, Start New Life
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- What's New Modal -->
   <div id="whatsNewModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl animate-pop">
@@ -269,12 +291,12 @@
       </div>
       <div class="mt-4 space-y-3 text-sm text-slate-300">
         <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800">
-          <strong class="text-amber-400">🎓 Secret Weighted GPA</strong>
-          <p class="text-xs text-slate-400 mt-1">High school scholars can now unlock weighted courses, pushing the maximum possible GPA from 4.0 to <strong>4.1</strong>!</p>
+          <strong class="text-amber-400">🎓 Secret Weighted GPA & 4.0+ Exam Bonus</strong>
+          <p class="text-xs text-slate-400 mt-1">High school scholars can push their GPA up to <strong>4.10</strong>, and passing HS exams with a 4.0+ GPA earns <strong>$1,000</strong> instead of $500!</p>
         </div>
         <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800">
-          <strong class="text-indigo-400">⚡ New Name Roll: LEGEND Yu</strong>
-          <p class="text-xs text-slate-400 mt-1">A rare 1-in-2,000 easter egg roll granting god-tier starting attributes and cash.</p>
+          <strong class="text-indigo-400">⚡ Secret Dice-Roll Easter Eggs</strong>
+          <p class="text-xs text-slate-400 mt-1">Added mystery dice triggers for <strong>LEGEND Yu</strong> (+999,999 Strength & IQ) and <strong>Cheese Burger</strong> (+500 IQ, -30 Strength), plus a rare-name protection popup!</p>
         </div>
       </div>
       <div class="mt-5 pt-3 border-t border-slate-800 text-right">
@@ -314,7 +336,7 @@
   <!-- Game Logic Engine -->
   <script>
     const FIRST_POOL = [
-      "LEGEND", "John", "Michael", "Joshua", "Hunter", "Dylan", "Travis",
+      "John", "Michael", "Joshua", "Hunter", "Dylan", "Travis",
       "Brody", "Matthew", "Elliot", "Ronald", "Andrew", "Cameron", "GOAT",
       "Jessica", "Gabriela", "Mary", "Jocelyn", "Karen", "Liliana",
       "Kayla", "Layla", "Vienna", "Rebecca", "Ava", "Abby", "Sabrina",
@@ -322,11 +344,12 @@
       "filler", "filler", "filler", "filler", "filler", "filler",
       "filler", "filler", "filler", "filler", "filler", "filler",
       "filler", "filler", "filler", "filler", "filler", "filler",
-      "filler", "filler", "filler", "filler", "filler", "filler"
+      "filler", "filler", "filler", "filler", "filler", "filler",
+      "what's this?", "big back"
     ];
 
     const GENDER_FIRST_LIST = [
-      "LEGEND", "John", "Michael", "Joshua", "Hunter", "Dylan", "Travis",
+      "John", "Michael", "Joshua", "Hunter", "Dylan", "Travis",
       "Brody", "Matthew", "Elliot", "Ronald", "Andrew", "Cameron", "GOAT",
       "Jessica", "Gabriela", "Mary", "Jocelyn", "Karen", "Liliana",
       "Kayla", "Layla", "Vienna", "Rebecca", "Ava", "Abby", "Sabrina"
@@ -530,21 +553,69 @@
       }, 3600);
     }
 
+    function handleNewLifeClick() {
+      if (state && state.rarity) {
+        const preview = document.getElementById("rareNamePreview");
+        preview.textContent = `Current Character: ${state.name} (${state.rarity})`;
+        toggleConfirmNewLifeModal(true);
+      } else {
+        startNewLife();
+      }
+    }
+
+    function toggleConfirmNewLifeModal(open) {
+      const modal = document.getElementById("confirmNewLifeModal");
+      if (open) {
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+      } else {
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+      }
+    }
+
+    function confirmAndStartNewLife() {
+      toggleConfirmNewLifeModal(false);
+      startNewLife();
+    }
+
     function defineNameAndGender() {
       let first_name = randomChoice(FIRST_POOL);
       let last_name = randomChoice(LAST_POOL);
 
-      if (
-        (first_name === "GOAT" && last_name !== "James") ||
-        (first_name === "LEGEND" && last_name !== "Yu") ||
-        first_name === "filler"
-      ) {
+      if (first_name === "what's this?") {
+        const dice = randInt(1, 6);
+        if (dice === 1) {
+          first_name = "LEGEND";
+          last_name = "Yu";
+        } else {
+          first_name = "filler";
+        }
+      }
+
+      if (first_name === "big back") {
+        const dice = randInt(1, 100);
+        if (dice === 1) {
+          first_name = "Cheese";
+          last_name = "Burger";
+        } else {
+          first_name = "filler";
+        }
+      }
+
+      if ((first_name === "GOAT" && last_name !== "James") || first_name === "filler") {
         first_name = randomChoice(CLEAN_FIRST);
       }
 
       const fullName = first_name + " " + last_name;
-      const idx = GENDER_FIRST_LIST.indexOf(first_name);
-      const gender = idx < Math.floor(GENDER_FIRST_LIST.length / 2) ? "male" : "female";
+      let gender = "male";
+
+      if (fullName === "LEGEND Yu" || fullName === "Cheese Burger") {
+        gender = "male";
+      } else {
+        const idx = GENDER_FIRST_LIST.indexOf(first_name);
+        gender = idx < Math.floor(GENDER_FIRST_LIST.length / 2) ? "male" : "female";
+      }
 
       state.first_name = first_name;
       state.last_name = last_name;
@@ -560,37 +631,37 @@
 
       addLog(`Welcome <strong>${state.name}</strong>! You were just born today as a ${state.gender} at a local hospital.`, "info");
 
-      if (state.name === "John Adams") {
-        state.rarity = "RARE 1 in 450";
+      if (state.name === "LEGEND Yu") {
+        state.rarity = "EXTREME GOD STATUS NAME";
+        state.bonusAthletic = 999999.0;
+        state.bonusIQ = 999999.0;
+        addLog("⚡ <strong>EXTREME GOD STATUS NAME!</strong> — LEGEND Yu has arrived! (+999,999 Strength, +999,999 IQ)", "gold");
+        showToast("EXTREME GOD STATUS!", "LEGEND Yu unlocked! (+999,999 Strength & IQ)", "gold");
+      } else if (state.name === "John Adams") {
+        state.rarity = "RARE NAME";
         state.bonusIQ = 10.0;
-        addLog("🌟 You share the name with the 2nd President of the United States! <strong>RARE NAME! 1 in 450</strong> (+10 IQ)", "gold");
-        showToast("RARE NAME! (1 in 450)", "John Adams — +10 Bonus IQ!", "gold");
+        addLog("🌟 You share the name with the 2nd President of the United States! <strong>RARE NAME!</strong> (+10 IQ)", "gold");
+        showToast("RARE NAME!", "John Adams — +10 Bonus IQ!", "gold");
       } else if (state.name === "Joshua Yu") {
-        state.rarity = "RARE 1 in 450";
+        state.rarity = "RARE NAME";
         state.bonusIQ = 1000.0;
-        addLog("🌟 You share the name with the creator of the game! <strong>RARE NAME! 1 in 450</strong> (+1,000 IQ)", "gold");
-        showToast("CREATOR EASTER EGG! (1 in 450)", "Joshua Yu — +1,000 Bonus IQ!", "gold");
+        addLog("🌟 You share the name with the creator of the game! <strong>RARE NAME!</strong> (+1,000 IQ)", "gold");
+        showToast("CREATOR EASTER EGG!", "Joshua Yu — +1,000 Bonus IQ!", "gold");
       } else if (state.name === "GOAT James") {
-        state.rarity = "GOD STATUS 1 in 1,008";
+        state.rarity = "GOD STATUS NAME";
         state.bonusIQ = 1000.0;
         state.bonusAthletic = 999999.0;
         state.bonusMoney = 1000000000.0;
-        addLog("👑 <strong>GOD STATUS NAME! 1 in 1,008</strong> — You will be the goat of basketball! (+1,000 IQ, +999,999 Strength, +$1,000,000,000)", "gold");
-        showToast("GOD STATUS ROLL! (1 in 1,008)", "GOAT James unlocked! Basketball destiny locked.", "gold");
+        addLog("👑 <strong>GOD STATUS NAME!</strong> — You will be the goat of basketball! (+1,000 IQ, +999,999 Strength, +$1,000,000,000)", "gold");
+        showToast("GOD STATUS ROLL!", "GOAT James unlocked! Basketball destiny locked.", "gold");
         selectPath("athlete");
         return;
-      } else if (state.name === "LEGEND Yu") {
-        state.rarity = "ULTIMATE LEGEND 1 in 2,000";
-        state.bonusIQ = 2000.0;
-        state.bonusAthletic = 5000.0;
-        state.bonusMoney = 500000000.0;
-        addLog("⚡ <strong>ULTIMATE LEGEND NAME! 1 in 2,000</strong> — LEGEND Yu has arrived! (+2,000 IQ, +5,000 Strength, +$500,000,000)", "gold");
-        showToast("ULTIMATE LEGEND ROLL!", "LEGEND Yu unlocked! Maximum stats initialized.", "gold");
-      } else if (state.name === "Cameron Johnson") {
-        state.rarity = "NBA STAR EASTER EGG";
-        state.bonusAthletic = 1000.0;
-        addLog("🏀 You share the name with an NBA Star! <strong>Strength boost applied.</strong> (+1,000 Strength)", "gold");
-        showToast("NBA STAR EASTER EGG!", "Cameron Johnson — +1,000 Strength Boost!", "gold");
+      } else if (state.name === "Cheese Burger") {
+        state.rarity = "LEGENDARY GOD STATUS NAME";
+        state.bonusIQ = 500.0;
+        state.bonusAthletic = -30.0;
+        addLog("🍔 <strong>LEGENDARY GOD STATUS NAME!</strong> — You traded your strength for IQ for the food you eat! (+500 IQ, -30 Strength)", "gold");
+        showToast("LEGENDARY GOD STATUS!", "Cheese Burger unlocked! (+500 IQ, -30 Strength)", "gold");
       }
 
       state.phase = "choose_path";
@@ -1209,6 +1280,7 @@
     function doScholarDay(choice, silent = false) {
       const cfg = getScholarStageConfig(state.age);
       const day = state.scholarDay;
+      const maxGPA = cfg.isHighSchool ? 4.1 : 4.0;
 
       if ((choice === 1 || choice === 2 || choice === 3) && state.energy <= 20) {
         state.gpa = round2(Math.max(0.0, state.gpa - 0.12));
@@ -1220,7 +1292,6 @@
         const iqGain = randInt(2, 4);
         state.iq = round2(state.iq + iqGain);
         const netGpa = round2(0.04 - cfg.dailyDecay);
-        const maxGPA = cfg.isHighSchool ? 4.1 : 4.0;
         state.gpa = round2(Math.max(0.0, Math.min(maxGPA, state.gpa + netGpa)));
         state.energy = Math.max(0, state.energy - 12);
         if (!silent) {
@@ -1233,7 +1304,6 @@
         }
         state.iq = round2(state.iq + iqGain);
         const netGpa = round2(0.09 - cfg.dailyDecay);
-        const maxGPA = cfg.isHighSchool ? 4.1 : 4.0;
         state.gpa = round2(Math.max(0.0, Math.min(maxGPA, state.gpa + netGpa)));
         state.energy = Math.max(0, state.energy - 30);
         if (!silent) {
@@ -1248,8 +1318,7 @@
         if (randInt(1, 100) <= 25) {
           const prize = state.department === "computer science" ? 60 : 30;
           state.money = round2(state.money + prize);
-          const maxGPA = cfg.isHighSchool ? 4.1 : 4.0;
-          state.gpa = round2(Math.min(maxGPA, state.gpa + 0.05));
+          state.gpa = round2(Math.max(0.0, Math.min(maxGPA, state.gpa + 0.05)));
           if (!silent) {
             addLog(`🏆 [Day ${day}/30] Extracurricular success! (+${iqGain} IQ, +$${prize}, +0.05 GPA)`, "gold");
           }
@@ -1269,7 +1338,10 @@
       if (cfg.examDays.includes(day)) {
         if (state.gpa >= cfg.examReq) {
           state.exams_passed += 1;
-          if (cfg.isHighSchool) {
+          if (cfg.isHighSchool && state.gpa >= 4.0) {
+            state.money = round2(state.money + 1000);
+            addLog(`📝 <strong>EXAM CHECKPOINT (Day ${day}) PASSED!</strong> GPA ${state.gpa.toFixed(2)} ≥ 4.00 → Earned <strong>$1,000</strong>!`, "gold");
+          } else if (cfg.isHighSchool) {
             state.money = round2(state.money + 500);
             addLog(`📝 <strong>EXAM CHECKPOINT (Day ${day}) PASSED!</strong> GPA ${state.gpa.toFixed(2)} ≥ ${cfg.examReq.toFixed(1)} → Earned <strong>$500</strong>!`, "gold");
           } else {
@@ -1313,15 +1385,15 @@
         state.phase = "graduated";
         const finalGPA = state.gpa.toFixed(2);
         let gradMsg = `🎓 ${state.name} Graduated High School at Age 18 with a final GPA of <strong>${finalGPA}</strong> and <strong>${formatMoney(state.money)}</strong>! `;
-        if (state.gpa >= 3.8) {
-          gradMsg += "Valedictorian material! Full-ride university scholarships await you.";
+        if (state.gpa > 4.0) {
+          gradMsg += "You graduated as valedictorian! Full-ride university scholarships await you.";
           showToast("VALEDICTORIAN!", `Graduated with a ${finalGPA} GPA!`, "gold");
         } else if (state.gpa >= 3.0) {
           gradMsg += "Solid academic record. Good colleges will want you.";
         } else {
           gradMsg += "It was a tough road, but you made it through!";
         }
-        addLog(gradMsg, state.gpa >= 3.8 ? "gold" : "info");
+        addLog(gradMsg, state.gpa > 4.0 ? "gold" : "info");
       }
       renderAll();
     }
@@ -1665,8 +1737,11 @@
       if (state.rarity) {
         rarityBadge.textContent = state.rarity;
         rarityBadge.classList.remove("hidden");
-        if (state.name === "GOAT James") idCard.classList.add("god-glow");
-        else idCard.classList.remove("god-glow");
+        if (state.name === "GOAT James" || state.name === "LEGEND Yu" || state.name === "Cheese Burger") {
+          idCard.classList.add("god-glow");
+        } else {
+          idCard.classList.remove("god-glow");
+        }
       } else {
         rarityBadge.classList.add("hidden");
         idCard.classList.remove("god-glow");
@@ -1710,6 +1785,7 @@
       document.getElementById("statShooting").textContent = formatStat(state.shooting);
       document.getElementById("statSpeed").textContent = formatStat(state.speed);
       document.getElementById("statGPA").textContent = state.gpa.toFixed(2);
+      document.getElementById("statGPAMax").textContent = state.age >= 14 ? "Max 4.10" : "Max 4.00";
       document.getElementById("statEnergyText").textContent = `${Math.round(state.energy)}%`;
       document.getElementById("statEnergyBar").style.width = `${Math.min(100, Math.max(0, state.energy))}%`;
 
@@ -1934,7 +2010,7 @@
           iconEl.textContent = cfg.isHighSchool ? "🎓" : state.age >= 11 ? "📖" : "✏️";
           titleEl.textContent = `${cfg.stage} — Age ${state.age} (30-Day Academic Year)`;
           const examSummary = cfg.isHighSchool
-            ? `4 Exams (Days 7, 14, 21, 30) • Pass Req: <strong>${cfg.examReq.toFixed(1)} GPA</strong> • Reward: <strong>$500 per passed exam</strong>`
+            ? `4 Exams (Days 7, 14, 21, 30) • Pass Req: <strong>${cfg.examReq.toFixed(1)} GPA</strong> • Reward: <strong>$500 ($1,000 if 4.0+)</strong>`
             : `1 Final Exam (Day 30) • Pass Req: <strong>${cfg.examReq.toFixed(1)} GPA</strong>`;
           promptEl.innerHTML = `
             Ready to start your 30-day school year in <strong>${cfg.stage}</strong>!<br>
@@ -1960,7 +2036,7 @@
           ? `<div class="mt-2 p-2.5 rounded-lg bg-rose-950/70 border border-rose-500/50 text-xs text-rose-200 font-semibold">⚠️ WARNING: Exhausted (${Math.round(state.energy)}% Energy)! Studying at or below 20% energy causes brain fog (-0.12 GPA). Take a break!</div>`
           : "";
         const examTodayNotice = isExamToday
-          ? `<div class="mt-2 p-2.5 rounded-lg bg-amber-950/60 border border-amber-500/40 text-xs text-amber-200 font-semibold">📝 EXAM CHECKPOINT TODAY! Ensure your GPA finishes at or above ${cfg.examReq.toFixed(1)}${cfg.isHighSchool ? " to earn $500!" : "."}</div>`
+          ? `<div class="mt-2 p-2.5 rounded-lg bg-amber-950/60 border border-amber-500/40 text-xs text-amber-200 font-semibold">📝 EXAM CHECKPOINT TODAY! Ensure your GPA finishes at or above ${cfg.examReq.toFixed(1)}${cfg.isHighSchool ? " to earn $500 ($1,000 if 4.0+)!" : "."}</div>`
           : "";
 
         promptEl.innerHTML = `
@@ -2130,7 +2206,7 @@
           </div>
         `;
         actionsEl.innerHTML = `
-          <button onclick="startNewLife()" class="p-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-extrabold text-white transition active:scale-95 sm:col-span-2">
+          <button onclick="handleNewLifeClick()" class="p-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-extrabold text-white transition active:scale-95 sm:col-span-2">
             🎲 Start a Brand New Life
           </button>
         `;
