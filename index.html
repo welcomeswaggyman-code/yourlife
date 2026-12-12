@@ -291,12 +291,12 @@
       </div>
       <div class="mt-4 space-y-3 text-sm text-slate-300">
         <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800">
-          <strong class="text-amber-400">🎓 Secret Weighted GPA & 4.0+ Exam Bonus</strong>
-          <p class="text-xs text-slate-400 mt-1">High school scholars can push their GPA up to <strong>4.10</strong>, and passing HS exams with a 4.0+ GPA earns <strong>$1,000</strong> instead of $500!</p>
+          <strong class="text-amber-400">👑 New Ultra-Rare Name: Velvet Empress</strong>
+          <p class="text-xs text-slate-400 mt-1">Rolling <code>"attractive?"</code> gives a 1-in-1,000 dice chance to unlock <strong>Velvet Empress</strong> (+800 IQ, +9,999,999,999,999,999 Strength, and +$999,999,999,999)!</p>
         </div>
         <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800">
-          <strong class="text-indigo-400">⚡ Secret Dice-Roll Easter Eggs</strong>
-          <p class="text-xs text-slate-400 mt-1">Added mystery dice triggers for <strong>LEGEND Yu</strong> (+999,999 Strength & IQ) and <strong>Cheese Burger</strong> (+500 IQ, -30 Strength), plus a rare-name protection popup!</p>
+          <strong class="text-indigo-400">🏀 GOAT Splash & Rare Name Protection</strong>
+          <p class="text-xs text-slate-400 mt-1">Updated the basketball legend roll to <strong>GOAT Splash</strong>, alongside <strong>LEGEND Yu</strong> and <strong>Cheese Burger</strong>, with a rare-name warning before rerolling.</p>
         </div>
       </div>
       <div class="mt-5 pt-3 border-t border-slate-800 text-right">
@@ -345,7 +345,7 @@
       "filler", "filler", "filler", "filler", "filler", "filler",
       "filler", "filler", "filler", "filler", "filler", "filler",
       "filler", "filler", "filler", "filler", "filler", "filler",
-      "what's this?", "big back"
+      "what's this?", "big back", "attractive?"
     ];
 
     const GENDER_FIRST_LIST = [
@@ -603,8 +603,22 @@
         }
       }
 
+      if (first_name === "attractive?") {
+        const dice = randInt(1, 1000);
+        if (dice === 1) {
+          first_name = "Velvet";
+          last_name = "Empress";
+        } else {
+          first_name = "filler";
+        }
+      }
+
       if ((first_name === "GOAT" && last_name !== "James") || first_name === "filler") {
         first_name = randomChoice(CLEAN_FIRST);
+      }
+
+      if (first_name === "GOAT" && last_name === "James") {
+        last_name = "Splash";
       }
 
       const fullName = first_name + " " + last_name;
@@ -612,6 +626,8 @@
 
       if (fullName === "LEGEND Yu" || fullName === "Cheese Burger") {
         gender = "male";
+      } else if (fullName === "Velvet Empress") {
+        gender = "female";
       } else {
         const idx = GENDER_FIRST_LIST.indexOf(first_name);
         gender = idx < Math.floor(GENDER_FIRST_LIST.length / 2) ? "male" : "female";
@@ -647,13 +663,13 @@
         state.bonusIQ = 1000.0;
         addLog("🌟 You share the name with the creator of the game! <strong>RARE NAME!</strong> (+1,000 IQ)", "gold");
         showToast("CREATOR EASTER EGG!", "Joshua Yu — +1,000 Bonus IQ!", "gold");
-      } else if (state.name === "GOAT James") {
+      } else if (state.name === "GOAT Splash") {
         state.rarity = "GOD STATUS NAME";
         state.bonusIQ = 1000.0;
         state.bonusAthletic = 999999.0;
         state.bonusMoney = 1000000000.0;
         addLog("👑 <strong>GOD STATUS NAME!</strong> — You will be the goat of basketball! (+1,000 IQ, +999,999 Strength, +$1,000,000,000)", "gold");
-        showToast("GOD STATUS ROLL!", "GOAT James unlocked! Basketball destiny locked.", "gold");
+        showToast("GOD STATUS ROLL!", "GOAT Splash unlocked! Basketball destiny locked.", "gold");
         selectPath("athlete");
         return;
       } else if (state.name === "Cheese Burger") {
@@ -662,6 +678,13 @@
         state.bonusAthletic = -30.0;
         addLog("🍔 <strong>LEGENDARY GOD STATUS NAME!</strong> — You traded your strength for IQ for the food you eat! (+500 IQ, -30 Strength)", "gold");
         showToast("LEGENDARY GOD STATUS!", "Cheese Burger unlocked! (+500 IQ, -30 Strength)", "gold");
+      } else if (state.name === "Velvet Empress") {
+        state.rarity = "LEGENDARY GOD STATUS NAME";
+        state.bonusIQ = 800.0;
+        state.bonusAthletic = 9999999999999999.0;
+        state.bonusMoney = 999999999999.0;
+        addLog("👑 <strong>LEGENDARY GOD STATUS NAME!</strong> — You have been born a highly attractive female! (+800 IQ, +9,999,999,999,999,999 Strength, +$999,999,999,999)", "gold");
+        showToast("LEGENDARY GOD STATUS!", "Velvet Empress unlocked!", "gold");
       }
 
       state.phase = "choose_path";
@@ -680,10 +703,10 @@
         state.phase = "athlete_loop";
         addLog("🏅 You chose to be an <strong>Athlete</strong>! You will be strong and fast. Good luck out there!", "good");
 
-        if (state.name === "GOAT James") {
+        if (state.name === "GOAT Splash") {
           state.sport = "basketball";
           state.have_sport = true;
-          addLog("🏀 As <strong>GOAT James</strong>, basketball automatically chooses you!", "gold");
+          addLog("🏀 As <strong>GOAT Splash</strong>, basketball automatically chooses you!", "gold");
         }
       } else if (chosenPath === "scholar") {
         state.age = 5;
@@ -738,7 +761,7 @@
       if (state.sport === "basketball") {
         if (!isHS) {
           state.seasonType = "youth_bball";
-          if (state.age > 5 && state.name !== "GOAT James") {
+          if (state.age > 5 && state.name !== "GOAT Splash") {
             state.shooting -= randInt(20, 30);
             state.athletic -= randInt(20, 30);
             state.iq -= randInt(20, 30);
@@ -748,12 +771,12 @@
           if (state.athletic < 30) state.athletic = 30;
         } else {
           state.seasonType = "hs_bball";
-          if (state.age === 14 && state.name !== "GOAT James") {
+          if (state.age === 14 && state.name !== "GOAT Splash") {
             state.shooting -= randInt(20, 30);
             state.athletic -= randInt(20, 30);
             state.iq -= randInt(20, 30);
           }
-          if (state.age > 14 && state.name !== "GOAT James") {
+          if (state.age > 14 && state.name !== "GOAT Splash") {
             state.shooting -= randInt(10, 14);
             state.athletic -= randInt(10, 20);
             state.iq -= randInt(10, 20);
@@ -1250,7 +1273,7 @@
 
     function startScholarYear() {
       const cfg = getScholarStageConfig(state.age);
-      if (state.name !== "GOAT James" && (state.age === 11 || state.age === 14)) {
+      if (state.name !== "GOAT Splash" && (state.age === 11 || state.age === 14)) {
         state.gpa = round2(Math.max(0.0, state.gpa - 0.35));
         addLog(`📉 Transitioning to <strong>${cfg.stage}</strong> is tough! Harder classes dropped your GPA to <strong>${state.gpa.toFixed(2)}</strong>.`, "bad");
       }
@@ -1737,7 +1760,7 @@
       if (state.rarity) {
         rarityBadge.textContent = state.rarity;
         rarityBadge.classList.remove("hidden");
-        if (state.name === "GOAT James" || state.name === "LEGEND Yu" || state.name === "Cheese Burger") {
+        if (state.name === "GOAT Splash" || state.name === "LEGEND Yu" || state.name === "Cheese Burger" || state.name === "Velvet Empress") {
           idCard.classList.add("god-glow");
         } else {
           idCard.classList.remove("god-glow");
